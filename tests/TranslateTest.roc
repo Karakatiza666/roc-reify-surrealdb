@@ -24,6 +24,15 @@ TranslateTest :: {}.{
 	not_cash : Payment -> Bool
 	not_cash = |p| p != Cash
 
+	## A `Try` that a `match` builds arm by arm, at the annotated type.
+	zip_note : Customer -> { z : Try(Str, [NoZip]) }
+	zip_note = |c| {
+		z: match c.address.?zip {
+			Ok(z) => Ok("${z}!")
+			Err(_) => Err(NoZip)
+		},
+	}
+
 	describe_patch : List(row), Code(row -> row) -> Code.Graph
 	describe_patch = |_, code| code.graph()
 
@@ -389,6 +398,9 @@ expect selected(
 		},
 	),
 ) == Ok([{ name: "z", surql: "(IF address.zip IS NONE THEN 'none' ELSE address.zip + '!' END)" }])
+# Every arm builds its tag in the `Try`, so the normalizer takes the `Wrap`
+# out of the switch (N13x). The `Err` arm is NONE.
+expect selected(TranslateTest.describe1(customers, TranslateTest.zip_note)) == Ok([{ name: "z", surql: "(IF address.zip IS NONE THEN NONE ELSE address.zip + '!' END)" }])
 
 # Edges as a relation table's own rows.
 expect Translate.render([Surreal.library], TranslateTest.describe1(purchases, |e| e.from.get().name != e.to.get().title), [Translate.document("", Bool.True)], Translate.variable) == Ok("in.name != out.title")

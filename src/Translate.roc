@@ -1766,7 +1766,7 @@ Translate :: {}.{
 			}
 			Item => Err(Unsupported("a list index has no SurrealQL form here; use `find_first` or `any`"))
 			Tag(name) => Translate.tag(name, args, env)
-			Wrap(name) => Translate.wrap(name, args, env)
+			Wrap(name) => Translate.wrap(name, args, ty, env)
 			Unwrap => match args {
 				[inner] if Translate.is_datetime(inner, env) => {
 					# A datetime's `iso` is its text, which is how `==` on a
@@ -2015,8 +2015,8 @@ Translate :: {}.{
 
 	## A nominal value written in the clause. An `Id` or a `Datetime` of
 	## literals is its SurrealQL literal; a user nominal is its backing.
-	wrap : Str, List(Code.Tree), Env -> Try(Binding, Ql.Error)
-	wrap = |name, args, env| {
+	wrap : Str, List(Code.Tree), Code.Ty, Env -> Try(Binding, Ql.Error)
+	wrap = |name, args, ty, env| {
 		inner = match args {
 			[one] => one
 			_ => return Err(Unsupported("a nominal value with no backing"))
@@ -2069,21 +2069,32 @@ Translate :: {}.{
 				("geometry", Op({ op: Tag(_), args: [held], .. })) => Translate.eval(held, env)
 				_ => Err(Translate.geometry_parameter(name))
 			}
-			Try => Translate.try_value(inner, env)
+			Try => Translate.try_value(name, ty, inner, env)
 			_ => Translate.eval(inner, env)
 		}
 	}
 
 	## A `Try` built in a clause, as a value that may be NONE: `Ok(x)` is
 	## `x`, and `Err(_)` is NONE, as for a `Try` read from an optional field.
-	try_value : Code.Tree, Env -> Try(Binding, Ql.Error)
-	try_value = |inner, env| match inner {
+	## The normalizer takes a `Wrap` that every arm of a switch applies out
+	## of the switch (N13x), so a `Try` that a `match` builds arm by arm is
+	## the `Wrap` of that switch: each arm is a `Try` again.
+	try_value : Str, Code.Ty, Code.Tree, Env -> Try(Binding, Ql.Error)
+	try_value = |name, ty, inner, env| match inner {
 		Op({ op: Tag("Ok"), args: [held], .. }) => match Translate.eval(held, env)? {
 			Maybe(_) => Err(Translate.nested_try)
 			value => Ok(Binding.Maybe(Translate.text(value)?))
 		}
 		Op({ op: Tag("Err"), .. }) => Ok(Binding.Maybe("NONE"))
+		Op({ op: Switch(sw), args: [scrutinee, .. as arms], .. }) => Translate.eval(Op({ op: Switch(sw), args: List.concat([scrutinee], arms.map(|arm| Translate.wrap_end(name, ty, arm))), ty }), env)
 		_ => Err(Unsupported("a `Try` built in a clause is `Ok(value)` or `Err(_)`"))
+	}
+
+	## `tree` in a `Wrap` of the nominal `name`, at the value it ends in.
+	wrap_end : Str, Code.Ty, Code.Tree -> Code.Tree
+	wrap_end = |name, ty, tree| match tree {
+		Block({ defs, end: Value([one]) }) => Block({ defs, end: Value([Translate.wrap_end(name, ty, one)]) })
+		_ => Op({ op: Wrap(name), args: [tree], ty })
 	}
 
 	nested_try : Ql.Error
