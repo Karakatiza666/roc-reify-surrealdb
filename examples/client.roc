@@ -29,6 +29,7 @@ app [main!] {
 }
 
 import pf.Http
+import pf.OsStr
 import pf.Path
 import pf.Stdout
 import cli_ws.WsClient
@@ -1026,9 +1027,9 @@ say! : Str => Try({}, Str)
 say! = |line| Stdout.line!(line).map_err(Str.inspect)
 
 ## The arguments that are text.
-texts_of : List([Utf8(Str), UnixBytes(List(U8)), WindowsU16s(List(U16))]) -> List(Str)
+texts_of : List(OsStr) -> List(Str)
 texts_of = |args| args.keep_oks(
-	|arg| match arg {
+	|arg| match arg.to_raw() {
 		Utf8(text) => Ok(text)
 		UnixBytes(bytes) => Str.from_utf8(bytes)
 		WindowsU16s(_) => Err(NotText)

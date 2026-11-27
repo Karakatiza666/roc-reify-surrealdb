@@ -20,6 +20,10 @@ TranslateTest :: {}.{
 	describe1 = |_, code| code.graph()
 
 	## The graph of an update patch, which returns the row.
+	## `!=` against a tag, in a function the clause calls.
+	not_cash : Payment -> Bool
+	not_cash = |p| p != Cash
+
 	describe_patch : List(row), Code(row -> row) -> Code.Graph
 	describe_patch = |_, code| code.graph()
 
@@ -361,14 +365,18 @@ paid_tickets = []
 
 expect where_(TranslateTest.describe1(orders, |o| o.payment == Cash)) == Ok("payment = 'Cash'")
 expect where_(TranslateTest.describe1(orders, |o| o.payment != Cash)) == Ok("payment != 'Cash'")
+# The normalizer puts the `not` of `!=` into the arms of the tag test (N13t):
+# the tag gives `False` and every other arm `True`. It is still `!=`, also
+# through a function of the application.
+expect where_(TranslateTest.describe1(orders, |o| TranslateTest.not_cash(o.payment))) == Ok("payment != 'Cash'")
 expect where_(TranslateTest.describe1(orders, |o| o.total > 1 and o.payment != Cash)) == Ok("(total > 1.0dec) AND (payment != 'Cash')")
 expect where_(TranslateTest.describe1(orders, |o| match o.payment { Cash => Bool.True, _ => Bool.False })) == Ok("payment = 'Cash'")
+expect where_(TranslateTest.describe1(orders, |o| match o.payment { Cash => Bool.False, _ => Bool.True })) == Ok("payment != 'Cash'")
 # An absent value is NONE: `NONE = 'Cash'` is false and `NONE != 'Cash'` is true, as the arms say.
 expect where_(TranslateTest.describe1(paid_tickets, |t| match t.?pay { Ok(p) => p != Cash, Err(_) => Bool.True })) == Ok("(IF pay IS NONE THEN true ELSE pay != 'Cash' END)")
 expect where_(TranslateTest.describe1(paid_tickets, |t| match t.?pay { Ok(p) => p == Cash, Err(_) => Bool.False })) == Ok("(IF pay IS NONE THEN false ELSE pay = 'Cash' END)")
-# Other shapes keep the branch: a payload tag, or `True` on every other arm.
+# A payload tag keeps the branch.
 expect where_(TranslateTest.describe1(orders, |o| o.payment == Points(3))) == Ok("(IF payment.kind = 'Points' THEN payment.value = 3 ELSE false END)")
-expect where_(TranslateTest.describe1(orders, |o| match o.payment { Cash => Bool.False, _ => Bool.True })) == Ok("(IF payment = 'Cash' THEN false ELSE true END)")
 expect selected(TranslateTest.describe1(customers, |c| { z: if (c.name == "Ada") "a" else "b" })) == Ok([{ name: "z", surql: "(IF name = 'Ada' THEN 'a' ELSE 'b' END)" }])
 expect selected(
 	TranslateTest.describe1(
