@@ -775,8 +775,8 @@ match session.run!(made).result {
 
 | Roc | Type |
 | --- | --- |
-| `Table.create_new` | `Table({ id : Str, ..new }), new -> Prepared(List(Created({ id : Str, ..new }, new)))` |
-| `Table.insert_new` | `Table({ id : Str, ..new }), List(new) -> Prepared(List(Created({ id : Str, ..new }, new)))` |
+| `Table.create_new` | `Table(row), new -> Prepared(List(Created(row, new)))` |
+| `Table.insert_new` | `Table(row), List(new) -> Prepared(List(Created(row, new)))` |
 | `Surreal.Created(row, new)` | `{ id : Id(row), fields : new }`: the key that the server gave, as an `Id` of the table, and the other fields as stored |
 
 | The key | Schema | Key (verified on 4.0.1) |

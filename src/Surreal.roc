@@ -3271,7 +3271,12 @@ SurrealTable(row) :: { name : Str, kind : TableKind }.{
 	## [Table.insert] of rows whose keys the server makes, as
 	## [Table.create_new] does: each row without its `id`. The result is
 	## the rows as stored, in the order of `rows`.
-	insert_new : Table({ id : Str, ..new }), List(new) -> Prepared(List(Created({ id : Str, ..new }, new))) where [new.encoder_for : Encode.Format -> (new, Encode.State -> Try(Encode.State, [])), new.Cbor.Readable]
+	##
+	## The type does not tie `new` to the row of the table, so the compiler
+	## does not check that `new` is the row without its `id`: a `where`
+	## clause on the rest of an open record is about the whole record that
+	## ends in it, not about the rest alone.
+	insert_new : Table(row), List(new) -> Prepared(List(Created(row, new))) where [new.encoder_for : Encode.Format -> (new, Encode.State -> Try(Encode.State, [])), new.Cbor.Readable]
 	insert_new = |Table.(t), new_rows| prepared_of(insert_body(t, new_rows, return_clause(After)).map_ok(|statement| { statement, slots: [], count: 1, atomic: Whole, read: read_created(t) }))
 
 	## A new row at `table:⟨id⟩`, or for an edge table the edge between
@@ -3286,7 +3291,10 @@ SurrealTable(row) :: { name : Str, kind : TableKind }.{
 	## (`.default_by(|r| r.id, |_| Surreal.Rand.ulid())`), or else
 	## SurrealDB's random 20 characters. The result is the row as
 	## stored: its `Id`, and its other fields.
-	create_new : Table({ id : Str, ..new }), new -> Prepared(List(Created({ id : Str, ..new }, new))) where [new.encoder_for : Encode.Format -> (new, Encode.State -> Try(Encode.State, [])), new.Cbor.Readable]
+	##
+	## As for [Table.insert_new], the compiler does not check that `new` is
+	## the row without its `id`.
+	create_new : Table(row), new -> Prepared(List(Created(row, new))) where [new.encoder_for : Encode.Format -> (new, Encode.State -> Try(Encode.State, [])), new.Cbor.Readable]
 	create_new = |Table.(t), row| {
 		built = |{}| {
 			fields = keyless(t, row)?
