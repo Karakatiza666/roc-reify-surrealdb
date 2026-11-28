@@ -10,7 +10,7 @@ import internal.Surreal
 # Must not compile (`run.sh`): a function whose chain reads a `Link` from
 # around the clause. The slot type has no SurrealQL value, and the
 # translator refuses it at the place that reads it (`slots_of`,
-# `Code.refuse_at`): a compile error at the line of the lambda.
+# `Code.refuse_or`): a compile error at the line of the lambda.
 
 Vet : { id : Str, name : Str }
 

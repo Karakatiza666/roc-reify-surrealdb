@@ -5103,7 +5103,7 @@ stored_graph = |code, context| {
 	graph = code.graph()
 	if !graph.slots().is_empty() {
 		match input_node(graph, 0) {
-			Ok(at) => code.refuse_at(at, stored_message(context))
+			Ok(at) => code.refuse_or(at, stored_message(context), |_| crash stored_message(context))
 			Err(_) => crash stored_message(context)
 		}
 	} else {
@@ -5643,7 +5643,7 @@ keyed_slots = |code, table, encoded| {
 				Ok({}) => {}
 				Err(reason) =>
 					match input_node(graph, k.to_u32_wrap()) {
-						Ok(at) => code.refuse_at(at, reason)
+						Ok(at) => code.refuse_or(at, reason, |_| crash reason)
 						Err(_) => {}
 					}
 			}

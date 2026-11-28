@@ -13,7 +13,7 @@ import internal.Surreal
 # error at the line of the lambda. The chain ends in `Defined`, which is
 # not built on `Code.Bound`, so the compiler refuses the capture itself.
 # `stored_graph` in `src/Surreal.roc` refuses a slot in a schema clause
-# too (`Code.refuse_at`), for a chain that the compiler would run.
+# too (`Code.refuse_or`), for a chain that the compiler would run.
 
 Vet : { id : Str, name : Str, age : I64 }
 

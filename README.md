@@ -1846,11 +1846,10 @@ reply of each kind, which `check.py --record` saves in `fixtures/errors/`
 from a database with the schema `fixtures/errors/schema.surql`, the one
 that `Surreal.schema` writes for the tables of the test.
 
-A translation refusal is not a compile error: `Code.refuse_at` needs the
-index of a node, and `Code.Tree`, which the translator walks, has none,
-and it crashes when the translator runs at program run time (see Design
-limits). So the message names where it is: the clause, as `in `select`:
-..`, `in the condition of `delete`: ..`.
+A translation refusal is not a compile error: `Code.refuse_or` needs the
+index of a node, and `Code.Tree`, which the translator walks, has none
+(see Design limits). So the message names where it is: the clause, as
+`in `select`: ..`, `in the condition of `delete`: ..`.
 
 ### Supported builtins
 
@@ -2599,7 +2598,7 @@ A reason that starts with "By design" is a limit of a live query that stays.
 | A query fragment that calls a method of its query needs an annotation | `whole = \|q\| q.select(\|r\| r)` with no annotation is a type error: the type of `q` is not known where the lambda is checked, so the lambda is a plain function and not a `Code`. Annotate it with open rows, as `Clinic.recent` and `Clinic.by_id` are. By design (Y1b in `roc-reify-structural-proposal.md`) |
 | A `??` default in a record of a union arm is not in the schema | An arm has no field definition, so a write from outside the program that leaves the field out is refused by the field's `TYPE`, not filled (verified). A write from Roc always has the field |
 | A `??` default that is not a literal is refused | The type does not carry its value (`DefaultComputed`), so the schema cannot give it to the database. Give a literal default, or remove the `??` and use `.default_by(..)` |
-| A refusal is an `Err(Unsupported(..))` value, not a compile error at the source line | The message names the clause instead (`in `filter`: ..`, see "Errors"). `Code.refuse_at` takes the index of a node, and `Code.Tree`, which the translator walks, has none. `refuse_at` also crashes when the translator runs at program run time, and a query built in a function is translated then, at `prepare`, so the library could call it only from a separate entry point. A library copy of the tree builder that keeps indices would repeat the compiler's normal form logic. A compiler change, an index on each node of `Code.Tree`, makes it small. An `expect` cannot test a refusal that stops the compile, so it would be an extra entry point, such as `to_surql_or_stop` |
+| A refusal is an `Err(Unsupported(..))` value, not a compile error at the source line | The message names the clause instead (`in `filter`: ..`, see "Errors"). `Code.refuse_or` takes the index of a node, and `Code.Tree`, which the translator walks, has none. `refuse_or` gives a compile error when the compiler runs the translator and its fallback (it could be the same `Err(Unsupported(..))`) when the program runs it, so one entry point could give both. A library copy of the tree builder that keeps indices would repeat the compiler's normal form logic. A compiler change, an index on each node of `Code.Tree`, makes it small |
 | `SELECT *` and `FETCH` are in `Surreal.Unchecked` only | `*` gives `id` as a record id and the fields that the row type does not have. `FETCH` names a column of the result, not a field of the row, so `Unchecked.fetch` takes the path as text. Its row, `Unchecked.Row`, has no fields in Roc (`Surreal.Unchecked`) |
 | `order_by` takes one column of the result | SurrealDB orders by a field path only, and does not order by a path through a link or into an aliased column (verified). Select the value as a column and order by the column. Several keys are several calls |
 | Each read of a field through a link is a traversal of its own | Two reads of one link are two traversals. A whole linked row is one |
