@@ -79,7 +79,7 @@ basic-webserver" for the rest of an app):
 app [main!] {
 	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
 	cli_ws: "https://github.com/Karakatiza666/roc-basic-cli-websocket/releases/download/0.0.5/AZpgG3RszEahBa67zc9yCJcAKe4MKw5HucDouNpi727b.tar.zst",
-	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.6/2tpVeMyJCHagfi9hgtFKLe9SZVEwKoHzWxxwwk33Anfk.tar.zst",
+	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.7/GmmmksuRvWozYUxkdNZoPYrhJHei38YWNJNrNgNR96nJ.tar.zst",
 }
 
 import pf.Stdout
@@ -87,9 +87,9 @@ import surreal.Surreal
 ```
 
 The app must be compiled with the compiler of the next section. The release
-URL (`<hash>` in `.../releases/download/0.0.6/<hash>.tar.zst`) is in the notes
+URL (`<hash>` in `.../releases/download/0.0.7/<hash>.tar.zst`) is in the notes
 of each [release](https://github.com/Karakatiza666/roc-reify-surrealdb/releases),
-and `scripts/bundle.sh 0.0.6` prints it.
+and `scripts/bundle.sh 0.0.7` prints it.
 
 ## Requirements
 
@@ -171,7 +171,7 @@ The app names basic-cli and the WebSocket adapter
 app [main!] {
 	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
 	cli_ws: "https://github.com/Karakatiza666/roc-basic-cli-websocket/releases/download/0.0.5/AZpgG3RszEahBa67zc9yCJcAKe4MKw5HucDouNpi727b.tar.zst",
-	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.6/2tpVeMyJCHagfi9hgtFKLe9SZVEwKoHzWxxwwk33Anfk.tar.zst",
+	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.7/GmmmksuRvWozYUxkdNZoPYrhJHei38YWNJNrNgNR96nJ.tar.zst",
 }
 
 import pf.OsStr
@@ -238,7 +238,7 @@ app [Context, program] {
 	http: "https://github.com/roc-lang/http/releases/download/1.0.0/6ZUwqYhCS8PU9Mo6MF7oV82ET2o7KYb57CLKDq4cq4sS.tar.zst",
 	pf: platform "https://github.com/roc-lang/basic-webserver/releases/download/0.22.0/BM2BUXA8mwbcoKPUfRV8cLtsUdnsSBPwjNLPRUJQAQ7Q.tar.zst",
 	bws_ws: "https://github.com/Karakatiza666/roc-basic-webserver-websocket/releases/download/0.0.4/CVdw532jo8EfTqYFZjfGismeWHjfuVPTfj6ofaKGcAmU.tar.zst",
-	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.6/2tpVeMyJCHagfi9hgtFKLe9SZVEwKoHzWxxwwk33Anfk.tar.zst",
+	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.7/GmmmksuRvWozYUxkdNZoPYrhJHei38YWNJNrNgNR96nJ.tar.zst",
 }
 
 import pf.Server
@@ -391,7 +391,7 @@ for each query. It takes about half a minute, so it does not run by default.
 The release bundle has its own scripts:
 
 ```sh
-ROC=/path/to/fork/zig-out/bin/roc scripts/bundle.sh 0.0.6  # dist/<hash>.tar.zst, its file list and its release URL
+ROC=/path/to/fork/zig-out/bin/roc scripts/bundle.sh 0.0.7  # dist/<hash>.tar.zst, its file list and its release URL
 ROC=/path/to/fork/zig-out/bin/roc scripts/test_bundle.sh   # checks the examples against the bundle
 ```
 
@@ -2662,6 +2662,25 @@ The cost of a new feature is small and local:
   and its `??`, and each query uses functions that the application also calls.
 
 ## Changes
+
+### 0.0.7
+
+Compiler pin `088b75882c`, the reify nightly `nightly-reify-2026-11-27-088b758`
+(Roc nightly 2026-11-27). An app that uses this package needs this compiler.
+SurrealDB, roc-cbor and roc-websocket are those of 0.0.6.
+
+- The compiler. The reify branch is rebased on Roc nightly 2026-11-27.
+  `Code.refuse_at` is now `Code.refuse_or` (Karakatiza666/roc#9); the
+  package's fallbacks stay crashes, so a refusal reads as before.
+- `create_new` and `insert_new` take `Table(row), new`. The type no longer
+  ties `new` to the row of the table, so the compiler does not check its
+  fields, and a number in `new` takes no type from the row: write its type,
+  as `quantity: 2.I64`, or it is a `Dec`.
+- Translations for the normal forms of the new compiler: `!=` against a tag
+  (normal form 46), and a `Try` that a `match` builds arm by arm (N13x).
+- `examples/client.roc` reads its arguments as `List(OsStr)`.
+- Build time: `scripts/build_budget.sh` builds 400 queries in 38 to 45 s
+  (limit 60 s).
 
 ### 0.0.6
 
