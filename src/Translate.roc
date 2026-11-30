@@ -1766,7 +1766,7 @@ Translate :: {}.{
 			}
 			Item => Err(Unsupported("a list index has no SurrealQL form here; use `find_first` or `any`"))
 			Tag(name) => Translate.tag(name, args, env)
-			Wrap(name) => Translate.wrap(name, args, env)
+			Wrap(name) => Translate.wrap(name, args, ty, env)
 			Unwrap => match args {
 				[inner] if Translate.is_datetime(inner, env) => {
 					# A datetime's `iso` is its text, which is how `==` on a
@@ -2015,8 +2015,8 @@ Translate :: {}.{
 
 	## A nominal value written in the clause. An `Id` or a `Datetime` of
 	## literals is its SurrealQL literal; a user nominal is its backing.
-	wrap : Str, List(Code.Tree), Env -> Try(Binding, Ql.Error)
-	wrap = |name, args, env| {
+	wrap : Str, List(Code.Tree), Code.Ty, Env -> Try(Binding, Ql.Error)
+	wrap = |name, args, ty, env| {
 		inner = match args {
 			[one] => one
 			_ => return Err(Unsupported("a nominal value with no backing"))
@@ -2069,21 +2069,32 @@ Translate :: {}.{
 				("geometry", Op({ op: Tag(_), args: [held], .. })) => Translate.eval(held, env)
 				_ => Err(Translate.geometry_parameter(name))
 			}
-			Try => Translate.try_value(inner, env)
+			Try => Translate.try_value(name, ty, inner, env)
 			_ => Translate.eval(inner, env)
 		}
 	}
 
 	## A `Try` built in a clause, as a value that may be NONE: `Ok(x)` is
 	## `x`, and `Err(_)` is NONE, as for a `Try` read from an optional field.
-	try_value : Code.Tree, Env -> Try(Binding, Ql.Error)
-	try_value = |inner, env| match inner {
+	## The normalizer takes a `Wrap` that every arm of a switch applies out
+	## of the switch (N13x), so a `Try` that a `match` builds arm by arm is
+	## the `Wrap` of that switch: each arm is a `Try` again.
+	try_value : Str, Code.Ty, Code.Tree, Env -> Try(Binding, Ql.Error)
+	try_value = |name, ty, inner, env| match inner {
 		Op({ op: Tag("Ok"), args: [held], .. }) => match Translate.eval(held, env)? {
 			Maybe(_) => Err(Translate.nested_try)
 			value => Ok(Binding.Maybe(Translate.text(value)?))
 		}
 		Op({ op: Tag("Err"), .. }) => Ok(Binding.Maybe("NONE"))
+		Op({ op: Switch(sw), args: [scrutinee, .. as arms], .. }) => Translate.eval(Op({ op: Switch(sw), args: List.concat([scrutinee], arms.map(|arm| Translate.wrap_end(name, ty, arm))), ty }), env)
 		_ => Err(Unsupported("a `Try` built in a clause is `Ok(value)` or `Err(_)`"))
+	}
+
+	## `tree` in a `Wrap` of the nominal `name`, at the value it ends in.
+	wrap_end : Str, Code.Ty, Code.Tree -> Code.Tree
+	wrap_end = |name, ty, tree| match tree {
+		Block({ defs, end: Value([one]) }) => Block({ defs, end: Value([Translate.wrap_end(name, ty, one)]) })
+		_ => Op({ op: Wrap(name), args: [tree], ty })
 	}
 
 	nested_try : Ql.Error
@@ -2136,7 +2147,7 @@ Translate :: {}.{
 			Err(_) => Err(Unsupported("a branch in a clause has no `${name}` arm"))
 		}
 		match Translate.tag_test(keys, args, env) {
-			Ok(found) => Ok(Binding.Infix("${found.at} = ${Ql.quote(found.name)}"))
+			Ok(found) => Ok(Binding.Infix("${found.at} ${if (found.equal) "=" else "!="} ${Ql.quote(found.name)}"))
 			Err(_) =>
 				match Translate.presence_equality(keys, args, env) {
 					Ok(comparison) => Translate.eval(comparison, env)
@@ -2149,22 +2160,35 @@ Translate :: {}.{
 	## union where that tag gives `True`, and every other arm gives `False`.
 	## The stored value of the tag is its name as text, and any other arm is
 	## another text or an object, so `at = 'Name'` is the same test, and
-	## `at != 'Name'` is its `not`, also for a value that is NONE.
-	tag_test : List(Code.Key), List(Code.Tree), Env -> Try({ at : Str, name : Str }, [NotTagTest])
+	## `at != 'Name'` is its `not`, also for a value that is NONE. The
+	## normalizer puts the `not` of `!=` into the arms (N13t), so the tag
+	## that gives `False` while every other arm gives `True` is `!=`:
+	## `equal` is false then.
+	tag_test : List(Code.Key), List(Code.Tree), Env -> Try({ at : Str, name : Str, equal : Bool }, [NotTagTest])
 	tag_test = |keys, args, env| {
 		scrutinee = args.first().map_err(|_| NotTagTest)?
 		flags = args.drop_first(1).map_try(|tree| Translate.bool_of(tree).map_err(|_| NotTagTest))?
 		flagged = List.map2(keys, flags, |key, flag| { key, flag })
-		if flagged.count_if(|k| k.flag) != 1 or flagged.len() != keys.len() {
+		if flagged.len() != keys.len() {
 			return Err(NotTagTest)
 		}
-		name = match flagged.find_first(|k| k.flag) {
-			Ok({ key: Tag(tag_name), .. }) => tag_name
-			_ => return Err(NotTagTest)
+		# The one tag whose arm gives `equal`, where every other arm gives
+		# the other value.
+		lone_tag = |equal| {
+			if flagged.count_if(|k| k.flag == equal) != 1 {
+				return Err(NotTagTest)
+			}
+			match flagged.find_first(|k| k.flag == equal) {
+				Ok({ key: Tag(tag_name), .. }) if flagged.all(|k| k.flag == equal or k.key == Default or Translate.is_tag(k.key)) => Ok(tag_name)
+				_ => Err(NotTagTest)
+			}
 		}
-		others_are_tags = flagged.all(|k| k.flag or k.key == Default or Translate.is_tag(k.key))
+		found = match lone_tag(Bool.True) {
+			Ok(name) => { name, equal: Bool.True }
+			Err(_) => { name: lone_tag(Bool.False)?, equal: Bool.False }
+		}
 		match Translate.eval(scrutinee, env) {
-			Ok(Union(u)) if others_are_tags and u.variants.any(|v| v.name == name and v.payloads.is_empty()) => Ok({ at: u.at, name })
+			Ok(Union(u)) if u.variants.any(|v| v.name == found.name and v.payloads.is_empty()) => Ok({ at: u.at, name: found.name, equal: found.equal })
 			_ => Err(NotTagTest)
 		}
 	}
@@ -2598,7 +2622,7 @@ Translate :: {}.{
 				}
 				Op({ op: Switch(sw), args: switch_args, .. }) if sw.joins.is_empty() and sw.outputs.len() == 1 =>
 					match Translate.tag_test(sw.arms.map(|a| a.key), switch_args, env) {
-						Ok(found) => Ok(Binding.Infix("${found.at} != ${Ql.quote(found.name)}"))
+						Ok(found) => Ok(Binding.Infix("${found.at} ${if (found.equal) "!=" else "="} ${Ql.quote(found.name)}"))
 						Err(_) => Ok(Binding.Infix("!${opd(x)?}"))
 					}
 				_ => Ok(Binding.Infix("!${opd(x)?}"))

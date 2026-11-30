@@ -231,7 +231,7 @@ Edges use the write calls of every table. See [Writing rows](writes.md#write-who
 | `treats.create_new({ from, to, since_year, primary })` | `RELATE vet:⟨ruth⟩->treats->patient:⟨rex⟩ CONTENT { primary: false, since_year: 2024 } RETURN AFTER;` |
 | `treats.insert([e1, e2])` | `INSERT RELATION INTO treats [{ in: vet:⟨ruth⟩, id: 'e1', .. out: patient:⟨rex⟩ }, ..] RETURN AFTER;` in a transaction |
 
-`create_new` leaves the key to the server. See [Keys that the server makes](writes.md#keys-that-the-server-makes).
+`create_new` leaves the key to the server. The compiler does not check its record against the edge row, so write the type of each number in it: `since_year: 2024.I64`. See [Keys that the server makes](writes.md#keys-that-the-server-makes).
 
 ### Query an edge table
 

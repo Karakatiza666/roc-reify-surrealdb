@@ -44,7 +44,7 @@ with it. See [Requirements](#requirements).
 | Modules | `Surreal` (the whole public API). `src/internal.roc` is a second header that also exposes `Ql`, `Encode`, `Types`, `Translate`, `Schema`, `Diff`, `Rpc` and `HttpRpc`, for the tests |
 | Dependencies | [roc-cbor](https://github.com/Karakatiza666/roc-cbor) 0.6.0, [roc-websocket](https://github.com/Karakatiza666/roc-websocket) 0.0.7 |
 | Examples only | [roc-basic-cli-websocket](https://github.com/Karakatiza666/roc-basic-cli-websocket) 0.0.5 (basic-cli 0.28.1), [roc-basic-webserver-websocket](https://github.com/Karakatiza666/roc-basic-webserver-websocket) 0.0.4 (basic-webserver 0.22.0) |
-| Compiler | the `reify` branch of [Karakatiza666/roc](https://github.com/Karakatiza666/roc), at commit `ee91030491` (reify nightly `nightly-reify-2026-11-15-ee91030`, based on Roc nightly 2026-11-15), pinned in `.roc-version` |
+| Compiler | the `reify` branch of [Karakatiza666/roc](https://github.com/Karakatiza666/roc), at commit `088b75882c` (reify nightly `nightly-reify-2026-11-27-088b758`, based on Roc nightly 2026-11-27), pinned in `.roc-version` |
 | Database | SurrealDB 4.0.1. Migrations need a database at compatibility level 4 |
 | Tests | `scripts/all_tests.sh` |
 | License | UPL-1.0 (`LICENSE`) |
@@ -95,24 +95,24 @@ and `scripts/bundle.sh 0.0.6` prints it.
 
 The compiler is the `reify` branch of
 [github.com/Karakatiza666/roc](https://github.com/Karakatiza666/roc), at commit
-`ee91030491`. It is based on Roc nightly 2026-11-15 (upstream commit
-`f25da45`). A release of this package names its commit in `.roc-version`, in
+`088b75882c`. It is based on Roc nightly 2026-11-27 (upstream commit
+`f79ae91`). A release of this package names its commit in `.roc-version`, in
 the form `reify-<the 40 digits of the commit>`:
 
 ```
-reify-ee91030491d78fa5367d82222cb4c2fe0781c5cb
+reify-088b75882c6f66c2d442250f844165c02beea623
 ```
 
 The reify nightly
-[`nightly-reify-2026-11-15-ee91030`](https://github.com/Karakatiza666/roc-reify-nightlies/releases/tag/nightly-reify-2026-11-15-ee91030)
+[`nightly-reify-2026-11-27-088b758`](https://github.com/Karakatiza666/roc-reify-nightlies/releases/tag/nightly-reify-2026-11-27-088b758)
 has a prebuilt `roc` of that commit for Linux (x86_64, arm64), macOS (x86_64,
 Apple silicon) and Windows (x86_64).
 
 ```sh
-curl -LO https://github.com/Karakatiza666/roc-reify-nightlies/releases/download/nightly-reify-2026-11-15-ee91030/roc_nightly-reify-linux_x86_64-2026-11-15-ee91030.tar.gz
-tar -xzf roc_nightly-reify-linux_x86_64-2026-11-15-ee91030.tar.gz
-export ROC=$PWD/roc_nightly-reify-linux_x86_64-2026-11-15-ee91030/roc
-$ROC version                      # nightly-reify-2026-11-15-ee91030
+curl -LO https://github.com/Karakatiza666/roc-reify-nightlies/releases/download/nightly-reify-2026-11-27-088b758/roc_nightly-reify-linux_x86_64-2026-11-27-088b758.tar.gz
+tar -xzf roc_nightly-reify-linux_x86_64-2026-11-27-088b758.tar.gz
+export ROC=$PWD/roc_nightly-reify-linux_x86_64-2026-11-27-088b758/roc
+$ROC version                      # nightly-reify-2026-11-27-088b758
 ```
 
 To build it from source instead, use [Zig 0.17.1](https://ziglang.org/download/)
@@ -121,9 +121,9 @@ and point `ROC` at the `roc` binary it makes:
 ```sh
 git clone https://github.com/Karakatiza666/roc.git
 cd roc
-git checkout ee91030491d78fa5367d82222cb4c2fe0781c5cb
+git checkout 088b75882c6f66c2d442250f844165c02beea623
 zig build roc                     # a Debug compiler, zig-out/bin/roc
-./zig-out/bin/roc version         # debug-ee910304
+./zig-out/bin/roc version         # debug-088b7588
 export ROC=$PWD/zig-out/bin/roc
 ```
 
@@ -759,7 +759,10 @@ Use the field when the id is compared or captured, as in `o.customer.id == who`.
 
 A row type keeps its `id : Str`, and a write of a new row leaves it out:
 `create_new` and `insert_new` take the row without its `id`, and the
-server makes the key. The schema says how, as a default of the key:
+server makes the key. The compiler does not check that record against
+the row of the table, so write the type of each number in it, as
+`quantity: 2.I64`: a number with no type is a `Dec`. The schema says
+how the key is made, as a default of the key:
 
 ```roc
 Shift : { id : Str, label : Str }
@@ -775,8 +778,8 @@ match session.run!(made).result {
 
 | Roc | Type |
 | --- | --- |
-| `Table.create_new` | `Table({ id : Str, ..new }), new -> Prepared(List(Created({ id : Str, ..new }, new)))` |
-| `Table.insert_new` | `Table({ id : Str, ..new }), List(new) -> Prepared(List(Created({ id : Str, ..new }, new)))` |
+| `Table.create_new` | `Table(row), new -> Prepared(List(Created(row, new)))` |
+| `Table.insert_new` | `Table(row), List(new) -> Prepared(List(Created(row, new)))` |
 | `Surreal.Created(row, new)` | `{ id : Id(row), fields : new }`: the key that the server gave, as an `Id` of the table, and the other fields as stored |
 
 | The key | Schema | Key (verified on 4.0.1) |
@@ -789,14 +792,14 @@ match session.run!(made).result {
 
 | Rule | Detail |
 | --- | --- |
-| Why the row minus `id` | The table's row type ties the two: `Table({ id : Str, ..new })` takes `new`, so a field that the row does not have, or one of another type, is a type error, and `Created` holds an `Id(row)`, so the key reads (`Table.at`), updates and deletes (`*_at`) the row and links to it (`Table.link`) with no other step. A `Def.ids(..)` option would keep the generator out of the type of the write, but the write would still need a row without `id`, so the default of the key is the one place that says how the key is made, as for any other field |
+| Why the row minus `id` | The type does not tie the two: `Table(row), new`. A `where` clause on the rest of an open record is about the whole record that ends in it (langref, "Methods on Open Records"), so the type cannot ask for the encoder of the row without its `id`. A field that the row does not have, or one of another type, is not a type error, and a number takes no type from the row: write `quantity: 2.I64`, or it is a `Dec`. `Created` holds an `Id(row)`, so the key reads (`Table.at`), updates and deletes (`*_at`) the row and links to it (`Table.link`) with no other step. A `Def.ids(..)` option would keep the generator out of the type of the write, but the write would still need a row without `id`, so the default of the key is the one place that says how the key is made, as for any other field |
 | Why `Created` and not the row | The compiler derives no `parser_for` of `{ id : Str, ..new }` with `new` a type variable, and Roc cannot add a field to a record, so the library cannot make a `Shift` from a key and a `{ label : Str }`. The result reads the key off the record id (tag 8) and the rest as `new` (`Surreal.read_created`): a record id of another table is a `Wire` error |
 | A ULID, a UUID and a random key are text | So `Id(row)` holds them, and every read and write by key works as for a key that the app gives. SurrealDB's `t:uuid()` makes a key of the type `uuid`, which a text key never equals, so a UUID key is `<string>rand::uuid()` (verified: a `TYPE string` key refuses the `uuid` value) |
 | Links and edges | A `Link` holds the `Id`, so a link to a row with a key from the server is `shifts.link(made.id.key())`, a `Linked` reads through it, `outgoing` and `incoming` read its edges, and a delete by its key cascades to the rows that link to it (`client.roc`, `server_keys!`) |
 | An edge | `RELATE a->t->b CONTENT ..` with no key, `INSERT RELATION INTO t [{ in, out, .. }]` with none. A default of `id` on an edge table works the same (verified) |
 | The order of an insert | The rows of the result are in the order of the rows written (verified) |
 | In one transaction | `create_new(..).begin().then(insert_new(..))` works, but a part cannot read the key that an earlier part made: each part is built before the request runs. Link to a key from the server after its write's result |
-| Not for | A nominal row (`Medication := { .. }`): it does not unify with `{ id : Str, ..new }`, so `create_new` is a type error. A `TimeKey` key: the same. Keys that are numbers: `Id(row)` holds a text key, so an integer key does not read back |
+| Not for | A nominal row (`Medication := { .. }`) or a `TimeKey` key: the type does not refuse them, and no test covers them. Keys that are numbers: `Id(row)` holds a text key, so an integer key does not read back |
 
 ### Clauses after `select`
 
@@ -1843,11 +1846,10 @@ reply of each kind, which `check.py --record` saves in `fixtures/errors/`
 from a database with the schema `fixtures/errors/schema.surql`, the one
 that `Surreal.schema` writes for the tables of the test.
 
-A translation refusal is not a compile error: `Code.refuse_at` needs the
-index of a node, and `Code.Tree`, which the translator walks, has none,
-and it crashes when the translator runs at program run time (see Design
-limits). So the message names where it is: the clause, as `in `select`:
-..`, `in the condition of `delete`: ..`.
+A translation refusal is not a compile error: `Code.refuse_or` needs the
+index of a node, and `Code.Tree`, which the translator walks, has none
+(see Design limits). So the message names where it is: the clause, as
+`in `select`: ..`, `in the condition of `delete`: ..`.
 
 ### Supported builtins
 
@@ -2596,7 +2598,7 @@ A reason that starts with "By design" is a limit of a live query that stays.
 | A query fragment that calls a method of its query needs an annotation | `whole = \|q\| q.select(\|r\| r)` with no annotation is a type error: the type of `q` is not known where the lambda is checked, so the lambda is a plain function and not a `Code`. Annotate it with open rows, as `Clinic.recent` and `Clinic.by_id` are. By design (Y1b in `roc-reify-structural-proposal.md`) |
 | A `??` default in a record of a union arm is not in the schema | An arm has no field definition, so a write from outside the program that leaves the field out is refused by the field's `TYPE`, not filled (verified). A write from Roc always has the field |
 | A `??` default that is not a literal is refused | The type does not carry its value (`DefaultComputed`), so the schema cannot give it to the database. Give a literal default, or remove the `??` and use `.default_by(..)` |
-| A refusal is an `Err(Unsupported(..))` value, not a compile error at the source line | The message names the clause instead (`in `filter`: ..`, see "Errors"). `Code.refuse_at` takes the index of a node, and `Code.Tree`, which the translator walks, has none. `refuse_at` also crashes when the translator runs at program run time, and a query built in a function is translated then, at `prepare`, so the library could call it only from a separate entry point. A library copy of the tree builder that keeps indices would repeat the compiler's normal form logic. A compiler change, an index on each node of `Code.Tree`, makes it small. An `expect` cannot test a refusal that stops the compile, so it would be an extra entry point, such as `to_surql_or_stop` |
+| A refusal is an `Err(Unsupported(..))` value, not a compile error at the source line | The message names the clause instead (`in `filter`: ..`, see "Errors"). `Code.refuse_or` takes the index of a node, and `Code.Tree`, which the translator walks, has none. `refuse_or` gives a compile error when the compiler runs the translator and its fallback (it could be the same `Err(Unsupported(..))`) when the program runs it, so one entry point could give both. A library copy of the tree builder that keeps indices would repeat the compiler's normal form logic. A compiler change, an index on each node of `Code.Tree`, makes it small |
 | `SELECT *` and `FETCH` are in `Surreal.Unchecked` only | `*` gives `id` as a record id and the fields that the row type does not have. `FETCH` names a column of the result, not a field of the row, so `Unchecked.fetch` takes the path as text. Its row, `Unchecked.Row`, has no fields in Roc (`Surreal.Unchecked`) |
 | `order_by` takes one column of the result | SurrealDB orders by a field path only, and does not order by a path through a link or into an aliased column (verified). Select the value as a column and order by the column. Several keys are several calls |
 | Each read of a field through a link is a traversal of its own | Two reads of one link are two traversals. A whole linked row is one |
@@ -2613,7 +2615,7 @@ A reason that starts with "By design" is a limit of a live query that stays.
 | A query that calls `fn::x` needs the schema to define it | Queries render apart from the schema, so `Surreal.schema` cannot see the calls of a query. SurrealDB reports "The function 'fn::x' does not exist". Give each database function that a query calls to `Surreal.schema` with `Surreal.function` |
 | Parameters of a database function are `$a1`, `$a2`, .. | A reified row has no parameter names. `INFO FOR DB` shows these names |
 | A database function is a top-level constant of a top-level function | The name and the body must be literal data in the description |
-| `create_new` and `insert_new` take an alias row with `id : Str` | The type `Table({ id : Str, ..new })` takes the row apart, which a nominal row and a `TimeKey` key do not allow. The result is a `Created`, not the row: the compiler derives no `parser_for` of a record with a type variable extension |
+| `create_new` and `insert_new` do not check `new` against the row | The type is `Table(row), new`: a `where` clause on the rest of an open record is about the whole record, so the type cannot name the row without its `id`. A wrong field is not a type error, and a number in `new` is a `Dec` unless you write its type: `quantity: 2.I64`. The result is a `Created`, not the row: the compiler derives no `parser_for` of a record with a type variable extension |
 | A part of a transaction cannot read a key that another part made | Each part is built before the request runs. Write the rows that link to it after the result |
 | `id : TimeKey(Link(..))` is refused | A key has no delete policy. Use an `Id` |
 | A key has two parts, the series and the time | A key of several parts puts them in a record series. Named key parts of SurrealDB 4 are a later feature |
