@@ -44,7 +44,7 @@ with it. See [Requirements](#requirements).
 | Modules | `Surreal` (the whole public API). `src/internal.roc` is a second header that also exposes `Ql`, `Encode`, `Types`, `Translate`, `Schema`, `Diff`, `Rpc` and `HttpRpc`, for the tests |
 | Dependencies | [roc-cbor](https://github.com/Karakatiza666/roc-cbor) 0.6.0, [roc-websocket](https://github.com/Karakatiza666/roc-websocket) 0.0.7 |
 | Examples only | [roc-basic-cli-websocket](https://github.com/Karakatiza666/roc-basic-cli-websocket) 0.0.5 (basic-cli 0.28.1), [roc-basic-webserver-websocket](https://github.com/Karakatiza666/roc-basic-webserver-websocket) 0.0.4 (basic-webserver 0.22.0) |
-| Compiler | the `reify` branch of [Karakatiza666/roc](https://github.com/Karakatiza666/roc), at commit `ee91030491` (reify nightly `nightly-reify-2026-11-15-ee91030`, based on Roc nightly 2026-11-15), pinned in `.roc-version` |
+| Compiler | the `reify` branch of [Karakatiza666/roc](https://github.com/Karakatiza666/roc), at commit `088b75882c` (reify nightly `nightly-reify-2026-11-27-088b758`, based on Roc nightly 2026-11-27), pinned in `.roc-version` |
 | Database | SurrealDB 4.0.1. Migrations need a database at compatibility level 4 |
 | Tests | `scripts/all_tests.sh` |
 | License | UPL-1.0 (`LICENSE`) |
@@ -95,24 +95,24 @@ and `scripts/bundle.sh 0.0.6` prints it.
 
 The compiler is the `reify` branch of
 [github.com/Karakatiza666/roc](https://github.com/Karakatiza666/roc), at commit
-`ee91030491`. It is based on Roc nightly 2026-11-15 (upstream commit
-`f25da45`). A release of this package names its commit in `.roc-version`, in
+`088b75882c`. It is based on Roc nightly 2026-11-27 (upstream commit
+`f79ae91`). A release of this package names its commit in `.roc-version`, in
 the form `reify-<the 40 digits of the commit>`:
 
 ```
-reify-ee91030491d78fa5367d82222cb4c2fe0781c5cb
+reify-088b75882c6f66c2d442250f844165c02beea623
 ```
 
 The reify nightly
-[`nightly-reify-2026-11-15-ee91030`](https://github.com/Karakatiza666/roc-reify-nightlies/releases/tag/nightly-reify-2026-11-15-ee91030)
+[`nightly-reify-2026-11-27-088b758`](https://github.com/Karakatiza666/roc-reify-nightlies/releases/tag/nightly-reify-2026-11-27-088b758)
 has a prebuilt `roc` of that commit for Linux (x86_64, arm64), macOS (x86_64,
 Apple silicon) and Windows (x86_64).
 
 ```sh
-curl -LO https://github.com/Karakatiza666/roc-reify-nightlies/releases/download/nightly-reify-2026-11-15-ee91030/roc_nightly-reify-linux_x86_64-2026-11-15-ee91030.tar.gz
-tar -xzf roc_nightly-reify-linux_x86_64-2026-11-15-ee91030.tar.gz
-export ROC=$PWD/roc_nightly-reify-linux_x86_64-2026-11-15-ee91030/roc
-$ROC version                      # nightly-reify-2026-11-15-ee91030
+curl -LO https://github.com/Karakatiza666/roc-reify-nightlies/releases/download/nightly-reify-2026-11-27-088b758/roc_nightly-reify-linux_x86_64-2026-11-27-088b758.tar.gz
+tar -xzf roc_nightly-reify-linux_x86_64-2026-11-27-088b758.tar.gz
+export ROC=$PWD/roc_nightly-reify-linux_x86_64-2026-11-27-088b758/roc
+$ROC version                      # nightly-reify-2026-11-27-088b758
 ```
 
 To build it from source instead, use [Zig 0.17.1](https://ziglang.org/download/)
@@ -121,9 +121,9 @@ and point `ROC` at the `roc` binary it makes:
 ```sh
 git clone https://github.com/Karakatiza666/roc.git
 cd roc
-git checkout ee91030491d78fa5367d82222cb4c2fe0781c5cb
+git checkout 088b75882c6f66c2d442250f844165c02beea623
 zig build roc                     # a Debug compiler, zig-out/bin/roc
-./zig-out/bin/roc version         # debug-ee910304
+./zig-out/bin/roc version         # debug-088b7588
 export ROC=$PWD/zig-out/bin/roc
 ```
 
