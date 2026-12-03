@@ -140,7 +140,7 @@ expect fastest_pulses.result(fastest_pulses_http) == Ok([125, 121])
 expect fastest_pulses.result(fastest_pulses_http) == fastest_pulses.result(fastest_pulses_ws)
 expect sites_covering.result(sites_covering_http) == Ok(["oslo"])
 expect sites_covering.result(sites_covering_http) == sites_covering.result(sites_covering_ws)
-expect ready(kennels.create(quay)).result(create_kennel_again_http) == Err(Server(Exists({ what: "Record", name: "kennel:q", message: "Database record `kennel:q` already exists" })))
+expect ready(kennels.create(quay)).result(create_kennel_again_http) == Err(SurrealErr(Server(Exists({ what: "Record", name: "kennel:q", message: "Database record `kennel:q` already exists" }))))
 
 Bin : { id : Str, label : Str }
 
@@ -167,7 +167,7 @@ atomic3 = |first, second, third| first.begin().then(second).then(third).commit()
 expect twin_in_transaction.result(twin_in_transaction_http) == twin_in_transaction.result(twin_in_transaction_ws)
 expect twin_in_transaction.result(twin_in_transaction_http).map_err(
 	|e| match e {
-		Aborted(a) => a.at
+		SurrealErr(Aborted(a)) => a.at
 		_ => 99
 	},
 ) == Err(1)
@@ -192,7 +192,7 @@ spares_in_list = {
 expect twins_in_list.result(twins_in_list_http) == twins_in_list.result(twins_in_list_ws)
 expect twins_in_list.result(twins_in_list_http).map_err(
 	|e| match e {
-		Aborted(a) => a.at
+		SurrealErr(Aborted(a)) => a.at
 		_ => 99
 	},
 ) == Err(1)
@@ -218,14 +218,14 @@ expect ready(shifts.insert_new([{ label: "Late" }, { label: "Night" }])).result(
 
 # Two `send!`s over HTTP put both replies into the inbox, in the order of
 # the posts. `await!` takes the second first, then the first.
-sent : Try(Surreal.Inbox, Surreal.Error)
+sent : Try(Surreal.Inbox, [SurrealErr(Surreal.Error)])
 sent = match Surreal.Inbox.empty({}).accept(fastest_pulses_http) {
 	Ok(inbox) => inbox.accept(sites_covering_http)
 	Err(e) => Err(e)
 }
 
 ## The reply to the request `id`, read by `prepared`, and the inbox after it.
-awaited : Try(Surreal.Inbox, Surreal.Error), U64, Surreal.Prepared(out) -> Try({ result : Try(out, Surreal.Error), inbox : Surreal.Inbox }, [Waiting, Failed(Surreal.Error)])
+awaited : Try(Surreal.Inbox, [SurrealErr(Surreal.Error)]), U64, Surreal.Prepared(out) -> Try({ result : Try(out, [SurrealErr(Surreal.Error)]), inbox : Surreal.Inbox }, [Waiting, Failed([SurrealErr(Surreal.Error)])])
 awaited = |inbox, id, prepared| match inbox {
 	Ok(i) =>
 		match i.take_reply(id) {

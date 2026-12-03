@@ -24,21 +24,21 @@ The function stays a Roc function. A test, a seed list and your own code can cal
 
 | Need | Value |
 | --- | --- |
-| Compiler | The `reify` branch of [Karakatiza666/roc](https://github.com/Karakatiza666/roc), at the commit in `.roc-version` (`reify-088b75882c6f66c2d442250f844165c02beea623` from release 0.0.7, the reify nightly `nightly-reify-2026-11-27-088b758`) |
+| Compiler | The `reify` branch of [Karakatiza666/roc](https://github.com/Karakatiza666/roc), at the commit in `.roc-version` (`reify-8d2a5d2c797927e0baba9a40ade474942d612251` from release 0.0.8, the reify nightly `nightly-reify-2026-11-30-8d2a5d2`) |
 | Zig, to build the compiler | 0.17.1 |
 | Database, to run queries | SurrealDB 4.0.1 |
 
 Stock Roc has no `Code` type. The package does not compile with it. The compiler feature is described in [reifying.md](https://github.com/Karakatiza666/roc/blob/reify/docs/langref/reifying.md) of the compiler repository.
 
 Download the prebuilt compiler of the reify nightly
-[`nightly-reify-2026-11-27-088b758`](https://github.com/Karakatiza666/roc-reify-nightlies/releases/tag/nightly-reify-2026-11-27-088b758)
+[`nightly-reify-2026-11-30-8d2a5d2`](https://github.com/Karakatiza666/roc-reify-nightlies/releases/tag/nightly-reify-2026-11-30-8d2a5d2)
 for your system, unpack it, and point `ROC` at its `roc`. Or build the
 compiler from source and point `ROC` at it:
 
 ```sh
 git clone https://github.com/Karakatiza666/roc.git
 cd roc
-git checkout 088b75882c6f66c2d442250f844165c02beea623
+git checkout 8d2a5d2c797927e0baba9a40ade474942d612251
 zig build roc
 export ROC=$PWD/zig-out/bin/roc
 ```
@@ -55,7 +55,7 @@ Name the package in the header of your app. Only the module `Surreal` is public.
 
 | Where | What to write |
 | --- | --- |
-| Release | `surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.7/<hash>.tar.zst"` |
+| Release | `surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.8/<hash>.tar.zst"` |
 | Checkout | `surreal: "/path/to/roc-reify-surrealdb/src/main.roc"` |
 
 The release notes of each [release](https://github.com/Karakatiza666/roc-reify-surrealdb/releases) show the full URL with its hash. `scripts/bundle.sh 0.0.1` prints it too.
@@ -108,7 +108,7 @@ owner_def =
 		.assert(|o| o.name, |n| n != "")
 		.done()
 
-schema_text : Try(Str, Surreal.Error)
+schema_text : Try(Str, [SurrealErr(Surreal.Error)])
 schema_text = Surreal.schema([owner_def])
 ```
 
@@ -243,10 +243,10 @@ A refusal is not a compile error. The program compiles. You see the `Err` when i
 
 ```roc
 # Fragment: uses `Surreal` from the header.
-describe : Try(Str, Surreal.Error) -> Str
+describe : Try(Str, [SurrealErr(Surreal.Error)]) -> Str
 describe = |built| match built {
 	Ok(text) => text
-	Err(Unsupported(why)) => "not built: ${why}"
+	Err(SurrealErr(Unsupported(why))) => "not built: ${why}"
 	Err(other) => Str.inspect(other)
 }
 ```
@@ -307,5 +307,5 @@ The [overview](README.md) lists every feature.
 | --- | --- |
 | Stock Roc cannot build the package | Use the compiler of `.roc-version` |
 | A script app has no platform, so it cannot open a session | Print the script and load it with `curl`, or add a platform |
-| A clause with no SurrealQL form is `Err(Unsupported(..))` at run time | Test each query with `to_surql().is_ok()` in an `expect` |
+| A clause with no SurrealQL form is `Err(SurrealErr(Unsupported(..)))` at run time | Test each query with `to_surql().is_ok()` in an `expect` |
 | A live query needs a WebSocket | Use `Transport.websocket` or `Transport.websocket_timed` |

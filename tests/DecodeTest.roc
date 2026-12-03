@@ -203,8 +203,8 @@ expect unattended_start.view.rows() == [{ label: "South", carers: 0 }]
 expect unattended_start.view.members().contains(ref_of_kennel("b"))
 
 # A refused statement and a refused request.
-expect fevered.start(failed_statement).map_ok(|_| {}) == Err(Server(NotFound({ what: "Table", name: "nothing_here", message: "The table 'nothing_here' does not exist" })))
-expect fevered.start(unknown_method).map_ok(|_| {}) == Err(Server(NotFound({ what: "Method", name: "unknown", message: "Method not found" })))
+expect fevered.start(failed_statement).map_ok(|_| {}) == Err(SurrealErr(Server(NotFound({ what: "Table", name: "nothing_here", message: "The table 'nothing_here' does not exist" }))))
+expect fevered.start(unknown_method).map_ok(|_| {}) == Err(SurrealErr(Server(NotFound({ what: "Method", name: "unknown", message: "Method not found" }))))
 
 # A watch with a parameter: its value is a var of the request, not a
 # `LET`, so the reply has no result for it. The first result is the uuid.
@@ -216,15 +216,15 @@ expect hotter_than.request().map_ok(|r| Cbor.encode(r.vars())) == Ok([0xa1, 0x65
 expect hotter_than.start(hotter_than_reply).map_ok(|s| (s.live.lives().map(|l| l.role), s.view.rows())) == Ok(([Node], [line_at("a", "2026-03-01T14:30:00Z", 90, 39.5)]))
 
 # A reply of another request has fewer results.
-expect unattended.start(fevered_reply).map_ok(|_| {}) == Err(Wire("a reply of 2 results to 3 statements"))
+expect unattended.start(fevered_reply).map_ok(|_| {}) == Err(SurrealErr(Wire("a reply of 2 results to 3 statements")))
 
 # ------------------------------------------------------- notices
 
 ## The notice of a message that is one notice of the watch.
-notice_of : Surreal.Watch(out), Surreal.Lives, List(U8) -> Try(Surreal.Notice(out), Surreal.Error) where [out.Cbor.Readable]
+notice_of : Surreal.Watch(out), Surreal.Lives, List(U8) -> Try(Surreal.Notice(out), [SurrealErr(Surreal.Error)]) where [out.Cbor.Readable]
 notice_of = |watch, lives, bytes| match watch.notice(lives, bytes)? {
 	Mine([n]) => Ok(n)
-	_ => Err(Wire("not one notice of the watch"))
+	_ => Err(SurrealErr(Wire("not one notice of the watch")))
 }
 
 # Each notice of `fevered` is the notice that the Mirror predicts for its write.
@@ -254,7 +254,7 @@ expect fevered.notice(unattended_start.live.lives(), fevered_1) == Ok(Other)
 ## The changes of a list of messages, from the watch that starts with the
 ## snapshot, as `Live.receive` gives them: an error is passed on, and
 ## `Ended` ends.
-changes_of : Surreal.Watch(out), { live : Surreal.Live(out), view : Surreal.View(out) }, List(List(U8)) -> List(Try(Surreal.Change(out), Surreal.Error)) where [out.Cbor.Readable]
+changes_of : Surreal.Watch(out), { live : Surreal.Live(out), view : Surreal.View(out) }, List(List(U8)) -> List(Try(Surreal.Change(out), [SurrealErr(Surreal.Error)])) where [out.Cbor.Readable]
 changes_of = |_watch, start, messages| {
 	done = messages.fold_until(
 		{ live: start.live, out: [] },
@@ -334,7 +334,7 @@ vital_ref = |at| match vitals.ref(reading("a", at, 0, 0)) {
 }
 
 ## The events of a list of messages, as `RawWatch.events` gives them.
-events_of : List(List(U8)) -> List(Try(Surreal.Event(VitalLine), Surreal.Error))
+events_of : List(List(U8)) -> List(Try(Surreal.Event(VitalLine), [SurrealErr(Surreal.Error)]))
 events_of = |messages| {
 	done = messages.fold_until(
 		[],
@@ -360,7 +360,7 @@ expect {
 # ------------------------------------------------------- the values of SurrealDB
 
 ## A value from the bytes of a `Cbor.Value`.
-read : Cbor.Value -> Try(a, Surreal.Error) where [a.Cbor.Readable]
+read : Cbor.Value -> Try(a, [SurrealErr(Surreal.Error)]) where [a.Cbor.Readable]
 read = |value| Surreal.Unchecked.decode(Cbor.encode(value))
 
 tag : U64, List(Cbor.Value) -> Cbor.Value
@@ -373,9 +373,9 @@ int = |n| Cbor.Value.Int(Cbor.IntValue.from_i64(n))
 expect read(tag(12, [int(1772375400)])) == Ok(moment("2026-03-01T14:30:00Z"))
 expect read(tag(12, [int(-315619200), int(250000000)])) == Ok(moment("1960-01-01T00:00:00.25Z"))
 expect {
-	wrong : Try(Surreal.Datetime, Surreal.Error)
+	wrong : Try(Surreal.Datetime, [SurrealErr(Surreal.Error)])
 	wrong = read(tag(13, [int(0)]))
-	wrong == Err(Decode({ path: "", message: "the value at byte 0 does not fit its Roc type" }))
+	wrong == Err(SurrealErr(Decode({ path: "", message: "the value at byte 0 does not fit its Roc type" })))
 }
 
 # A duration: `[]`, `[seconds]` or `[seconds, nanoseconds]` (verified with `0ns`, `2s`, `1ns`).
@@ -386,7 +386,7 @@ expect read(tag(14, [int(0), int(1)])) == Ok(Surreal.Time.nanos(1))
 # A decimal is text in tag 10, in the exponent form too. NONE is tag 6 and `null`.
 expect read(Cbor.Value.Tag(10, Cbor.Value.Text("4E+1"))) == Ok(40.0.Dec)
 expect {
-	row : Try({ n : I64, gone ?: Str }, Surreal.Error)
+	row : Try({ n : I64, gone ?: Str }, [SurrealErr(Surreal.Error)])
 	row = read(Diff.vmap([(Cbor.Value.Text("n"), int(1)), (Cbor.Value.Text("gone"), Cbor.Value.Tag(6, Cbor.Value.Null))]))
 	row.map_ok(|r| r.?gone) == Ok(Err(MissingField))
 }
@@ -399,7 +399,7 @@ expect read(Cbor.Value.Tag(180, int(-3))) == Ok(-3.I8)
 expect read(Cbor.Value.Tag(185, int(4000000000))) == Ok(4000000000.U32)
 expect read(Cbor.Value.Tag(181, int(5))) == Ok(5.I64)
 expect {
-	big : Try(U64, Surreal.Error)
+	big : Try(U64, [SurrealErr(Surreal.Error)])
 	big = read(Cbor.Value.Tag(186, Cbor.Value.Int(Cbor.IntValue.from_u64(18446744073709551615))))
 	big == Ok(18446744073709551615)
 }
@@ -407,12 +407,12 @@ expect read(Cbor.Value.Tag(188, Cbor.Value.Float(1.5))) == Ok(1.5.F32)
 # A `List(U8)` is an `array<u8>`: each item has its tag.
 expect read(Cbor.Value.Array([Cbor.Value.Tag(181, int(1)), Cbor.Value.Tag(181, int(255))])) == Ok([1.U8, 255])
 expect {
-	wide : Try(U8, Surreal.Error)
+	wide : Try(U8, [SurrealErr(Surreal.Error)])
 	wide = read(Cbor.Value.Tag(183, int(300)))
 	wide.is_err()
 }
 expect {
-	row : Try({ n : U8, f : F64 }, Surreal.Error)
+	row : Try({ n : U8, f : F64 }, [SurrealErr(Surreal.Error)])
 	row = read(Diff.vmap([(Cbor.Value.Text("n"), Cbor.Value.Tag(181, int(7))), (Cbor.Value.Text("f"), Cbor.Value.Tag(188, Cbor.Value.Float(0.5)))]))
 	row == Ok({ n: 7, f: 0.5 })
 }
@@ -432,18 +432,18 @@ expect read(Cbor.Value.Tag(189, int(45000500000000))).map_ok(Surreal.TimeOfDay.t
 expect read(tag(190, [int(1794573000), int(5)])).map_ok(Surreal.Timestamp.to_parts) == Ok({ secs: 1794573000, nanos: 5 })
 expect read(tag(191, [int(1), int(-2), int(3000000)])).map_ok(Surreal.Interval.to_str) == Ok("P1M-2DT3S")
 expect {
-	text : Try(Surreal.Regex, Surreal.Error)
+	text : Try(Surreal.Regex, [SurrealErr(Surreal.Error)])
 	text = read(Cbor.Value.Text("a.*"))
-	other : Try(Surreal.Regex, Surreal.Error)
+	other : Try(Surreal.Regex, [SurrealErr(Surreal.Error)])
 	other = read(Cbor.Value.Tag(192, Cbor.Value.Text("a.*")))
 	text.is_err() and other.is_err()
 }
 expect {
-	plain : Try(Surreal.Date, Surreal.Error)
+	plain : Try(Surreal.Date, [SurrealErr(Surreal.Error)])
 	plain = read(int(20770))
-	short : Try(Surreal.Interval, Surreal.Error)
+	short : Try(Surreal.Interval, [SurrealErr(Surreal.Error)])
 	short = read(tag(191, [int(1), int(2)]))
-	nanos : Try(Surreal.Timestamp, Surreal.Error)
+	nanos : Try(Surreal.Timestamp, [SurrealErr(Surreal.Error)])
 	nanos = read(tag(190, [int(0), int(1000000000)]))
 	plain.is_err() and short.is_err() and nanos.is_err()
 }
@@ -473,20 +473,20 @@ expect Surreal.Timestamp.from_parts({ secs: 0, nanos: 1000000000 }) == Err(BadTi
 
 # The bytes that SurrealDB sent for geometries: each point is a tag 88 of f16 floats.
 expect {
-	point : Try(Surreal.Point, Surreal.Error)
+	point : Try(Surreal.Point, [SurrealErr(Surreal.Error)])
 	point = Surreal.Unchecked.decode([216, 88, 130, 249, 62, 0, 249, 64, 0])
 	point == Ok(Surreal.point(1.5, 2))
 }
 
 expect {
-	polygon : Try(Surreal.Polygon, Surreal.Error)
+	polygon : Try(Surreal.Polygon, [SurrealErr(Surreal.Error)])
 	polygon = Surreal.Unchecked.decode([216, 90, 129, 216, 89, 132, 216, 88, 130, 249, 0, 0, 249, 0, 0, 216, 88, 130, 249, 60, 0, 249, 0, 0, 216, 88, 130, 249, 60, 0, 249, 60, 0, 216, 88, 130, 249, 0, 0, 249, 0, 0])
 	corner = |lon, lat| Surreal.point(lon, lat)
 	polygon == Ok(Surreal.Polygon.({ exterior: [corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 0)], holes: [] }))
 }
 
 expect {
-	collection : Try(Surreal.Geometry, Surreal.Error)
+	collection : Try(Surreal.Geometry, [SurrealErr(Surreal.Error)])
 	collection = Surreal.Unchecked.decode([216, 94, 129, 216, 88, 130, 249, 60, 0, 249, 64, 0])
 	collection == Ok(Surreal.Geometry.Collection(Surreal.Collection.([Surreal.Geometry.Point(Surreal.point(1, 2))])))
 }
@@ -497,9 +497,9 @@ expect read(tag(8, [Cbor.Value.Text("kennel"), Cbor.Value.Text("a")])) == Ok(ken
 
 # A key of a kind that the ORM does not write is refused.
 expect {
-	ref : Try(Surreal.Ref, Surreal.Error)
+	ref : Try(Surreal.Ref, [SurrealErr(Surreal.Error)])
 	ref = read(tag(8, [Cbor.Value.Text("t"), tag(14, [int(1)])]))
-	ref == Err(Decode({ path: "", message: "the value at byte 0 does not fit its Roc type" }))
+	ref == Err(SurrealErr(Decode({ path: "", message: "the value at byte 0 does not fit its Roc type" })))
 }
 
 # A key that the server made: a ULID, from `DEFAULT rand::ulid()` on `id`
@@ -511,7 +511,7 @@ shifts : Surreal.Table(Shift)
 shifts = Surreal.table("shift")
 
 expect {
-	reply : Try({ result : List({ result : List({ id : Surreal.Id(Shift), label : Str }) }) }, Surreal.Error)
+	reply : Try({ result : List({ result : List({ id : Surreal.Id(Shift), label : Str }) }) }, [SurrealErr(Surreal.Error)])
 	reply = Surreal.Unchecked.decode(create_shift_reply)
 	reply.map_ok(|r| r.result.join_map(|one| one.result)) == Ok([{ id: shifts.id("01M7911XWVP2307M56XCDKCQWS"), label: "Early" }])
 }

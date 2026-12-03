@@ -693,7 +693,7 @@ expect light_patient.weight_kg == 0
 # --------------------------------------------------------------- the script
 
 ## One block: the statement, then the Roc result for the same question.
-block : Str, List(Str), Surreal.Prepared(out), Try(Str, Surreal.Error) -> Str
+block : Str, List(Str), Surreal.Prepared(out), Try(Str, [SurrealErr(Surreal.Error)]) -> Str
 block = |header, flags, prepared, reference| match (prepared.statement(), reference) {
 	(Ok(s), Ok(literal)) => s.block(header, flags.append("-- roc: ${literal}"))
 	(Err(e), _) | (_, Err(e)) => "-- unsupported ${header}: ${Str.inspect(e)}"
@@ -707,7 +707,7 @@ plain = |header, flags, prepared| match prepared.statement() {
 }
 
 ## A write, then the rows it changed.
-then_read : Surreal.Prepared(a), Surreal.Prepared(b) -> Surreal.Prepared((Try(a, Surreal.Error), Try(b, Surreal.Error)))
+then_read : Surreal.Prepared(a), Surreal.Prepared(b) -> Surreal.Prepared((Try(a, [SurrealErr(Surreal.Error)]), Try(b, [SurrealErr(Surreal.Error)])))
 then_read = |first, second| first.then(second)
 
 rejects : Str, Str, Surreal.Prepared(out) -> Str

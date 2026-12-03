@@ -1,6 +1,6 @@
 # Errors
 
-This page lists every error that the package gives, when it happens, and how to match on it. Every call that can fail has one error type, `Surreal.Error`. You match on its tags with a normal `match`.
+This page lists every error that the package gives, when it happens, and how to match on it. Every call that can fail has one error type, `Surreal.Error`, and gives it in one tag: `Err(SurrealErr(error))`. You match on its tags with a normal `match`, inside `SurrealErr`.
 
 The words clause, intrinsic and prepared statement are in [Words used in these pages](getting-started.md#words-used-in-these-pages). Sessions are in [Sessions and typed results](sessions.md).
 
@@ -10,6 +10,7 @@ The words clause, intrinsic and prepared statement are in [Words used in these p
 | Know why a statement is not built | [Build-time errors](#build-time-errors) |
 | Know why the server refused a statement | [Server errors](#server-errors) |
 | Write the `match` | [Match on an error](#match-on-an-error) |
+| Use `?` with the errors of other calls | [Chain with `?`](#chain-with-) |
 | Know what a broken connection gives | [Connection errors](#connection-errors) |
 | Read the error of a transaction | [Errors in transactions](#errors-in-transactions) |
 
@@ -17,7 +18,7 @@ The examples are `examples/client.roc` (basic-cli) and `examples/main.roc`. The 
 
 ## One error type
 
-`Surreal.Error` is a tag union with nine tags. The first two come when you build a statement. The next six come when a session runs it. `Migration` comes from a migration file or its runner.
+`Surreal.Error` is a tag union with nine tags. A call gives it as `Err(SurrealErr(error))`, so a pattern names both, as `Err(SurrealErr(Server(..)))`. The first two come when you build a statement. The next six come when a session runs it. `Migration` comes from a migration file or its runner.
 
 | Tag | Holds | When | Section |
 | --- | --- | --- | --- |
@@ -62,8 +63,8 @@ Match on a refusal where you build, or put one `expect` in your module for each 
 # Fragment: uses `Surreal` from the header.
 build_note = |built| match built {
 	Ok(_) => "built"
-	Err(Unsupported(why)) => "not built: ${why}"
-	Err(BadSchema(why)) => "bad schema: ${why}"
+	Err(SurrealErr(Unsupported(why))) => "not built: ${why}"
+	Err(SurrealErr(BadSchema(why))) => "bad schema: ${why}"
 	Err(other) => Str.inspect(other)
 }
 ```
@@ -150,11 +151,11 @@ Match on the tag you want, then give the other tags to a last pattern. A pattern
 # Fragment: uses `owners`, `owner` (an `Owner`) and `session` (one that knows the schema).
 note = match session.run!(owners.create(owner)).result {
 	Ok(rows) => "stored ${rows.len().to_str()} row"
-	Err(Server(Unique({ table: "owner", fields: ["email"], .. }))) => "the email is taken"
-	Err(Server(Assert({ field: "age", .. }))) => "the age is not allowed"
-	Err(Server(error)) => error.message()
-	Err(Transport(_)) | Err(WebSocket(_)) => "the connection is gone: open a new session"
-	Err(Aborted({ at, error })) => "part ${at.to_str()} failed: ${error.message()}"
+	Err(SurrealErr(Server(Unique({ table: "owner", fields: ["email"], .. })))) => "the email is taken"
+	Err(SurrealErr(Server(Assert({ field: "age", .. })))) => "the age is not allowed"
+	Err(SurrealErr(Server(error))) => error.message()
+	Err(SurrealErr(Transport(_))) | Err(SurrealErr(WebSocket(_))) => "the connection is gone: open a new session"
+	Err(SurrealErr(Aborted({ at, error }))) => "part ${at.to_str()} failed: ${error.message()}"
 	Err(other) => Str.inspect(other)
 }
 ```
@@ -178,6 +179,27 @@ Notes for the patterns:
 
 `Prepared.then` gives a pair of results, and each side is its own `Try`. Match each side alone. See [Two statements in one request](sessions.md#two-statements-in-one-request).
 
+### Chain with `?`
+
+The one tag, `SurrealErr`, lets `?` mix the errors of this package with the errors of other calls. The function's error type then has `SurrealErr` and the tags of the other calls:
+
+```roc
+# Fragment: basic-cli. The error type of entry! is [SurrealErr(Surreal.Error), Interrupted, StdoutErr(..)].
+entry! = || {
+	session = Surreal.Session.open!(transport, db_login)?
+	done = Surreal.Unchecked.query!(session, "INFO FOR DB;")?
+	Stdout.line!("connected, ${done.reply.len().to_str()} reply bytes")?
+	Ok({})
+}
+```
+
+A `match` on the result can then name tags of both, such as `Err(SurrealErr(Server(Denied(_))))` and `Err(StdoutErr(_))`. One arm takes every error of the package: `Err(SurrealErr(e)) => describe(e)`, where `describe` takes a `Surreal.Error`. The tags inside `SurrealErr`, such as `Decode` or `Transport`, never meet the tags of another package.
+
+To write the type of a function that gives the error of a call, write the tag: `Try(Str, [SurrealErr(Surreal.Error)])`.
+
+`run!` and `await!` give `result` with the same error, so `done.result?` mixes too. The values that hold an error, and are not the `Err` of a call, hold the plain `Surreal.Error`: `Unread(error)` of `next!`, and `Unreadable(error)` of `DiffView.get`.
+
+
 ## Connection errors
 
 These errors mean that the request did not get a normal answer. `run!` gives them in `result`, and `Session.open!` and `send!` give them as the `Err`.
@@ -192,8 +214,8 @@ These errors mean that the request did not get a normal answer. `run!` gives the
 A real run with nothing on port 9:
 
 ```text
-Err(WebSocket(Adapter("Connect(ConnectionRefused)")))
-Err(Transport("HttpErr(Other([99, 108, 105, 101, ..]))")
+Err(SurrealErr(WebSocket(Adapter("Connect(ConnectionRefused)"))))
+Err(SurrealErr(Transport("HttpErr(Other([99, 108, 105, 101, ..]))"))
 ```
 
 The text of `Transport` is what the `post!` function of the app returned. The example `post!` of `examples/client.roc` uses `Str.inspect`, so the text is the raw platform error (shortened above). Write the `post!` function with a text that you can read (see [Use HTTP](sessions.md#use-http)).
@@ -226,7 +248,7 @@ A transaction gives `Aborted({ at, error })` when a statement fails it. Nothing 
 A part is one `Prepared`. An insert counts as one part. A real run of three creates in one transaction, where the third has `age: -1`:
 
 ```text
-Err(Aborted({ at: 2, error: Assert({ field: "age", record: "owner:t3", table: "owner", value: "-1", .. }) }))
+Err(SurrealErr(Aborted({ at: 2, error: Assert({ field: "age", record: "owner:t3", table: "owner", value: "-1", .. }) })))
 ```
 
 The count of parts is the number of the `COMMIT`. A `Conflict` there means that another transaction changed the same records. Run the transaction again. The package does not retry.
@@ -237,7 +259,7 @@ Three cases are not `Aborted`:
 
 | Case | Result |
 | --- | --- |
-| `table.insert(rows)` alone | `Server(error)`. It is one statement in a transaction of its own, so no part number helps. A real run with a repeated unique email gave `Err(Server(Unique({ .. })))` |
+| `table.insert(rows)` alone | `Server(error)`. It is one statement in a transaction of its own, so no part number helps. A real run with a repeated unique email gave `Err(SurrealErr(Server(Unique({ .. }))))` |
 | `a.then(b)`, with no `begin` | A pair of results, each its own `Try`. A failed side does not undo the other |
 | A section of a plan (`plan.prepare(mode)`) or of a migration file (`session.migrate!`) | `Server(error)` of the statement that failed. A section is one transaction, so nothing of it stays (see [Migrations](schema.md#migrations)) |
 

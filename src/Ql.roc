@@ -25,9 +25,7 @@ Ql :: {}.{
 	## of the transaction is rolled back, or did not run. `Migration` is a
 	## migration file or a history that the runner refuses (`name` is the
 	## file, "" for `Surreal.check`): see `MigrationProblem`.
-	Error := [Unsupported(Str), BadSchema(Str), Decode({ path : Str, message : Str }), Wire(Str), Server(ServerError), Aborted({ at : U64, error : ServerError }), Transport(Str), WebSocket([Closed(Ws.Closure), Closing, Adapter(Str)]), Migration({ name : Str, problem : MigrationProblem })].{
-		is_eq : _
-	}
+	Error : [Unsupported(Str), BadSchema(Str), Decode({ path : Str, message : Str }), Wire(Str), Server(ServerError), Aborted({ at : U64, error : ServerError }), Transport(Str), WebSocket([Closed(Ws.Closure), Closing, Adapter(Str)]), Migration({ name : Str, problem : MigrationProblem })]
 
 	## Why a migration does not run:
 	##

@@ -294,7 +294,7 @@ site_lat : Site -> SiteLat
 site_lat = |s| { id: s.id, lat: s.location.lat() }
 
 ## One block: the statement, then the Roc result for the same question.
-block : Str, Surreal.Prepared(out), Try(Str, Surreal.Error) -> Str
+block : Str, Surreal.Prepared(out), Try(Str, [SurrealErr(Surreal.Error)]) -> Str
 block = |header, prepared, reference| match (prepared.statement(), reference) {
 	(Ok(st), Ok(literal)) => st.block(header, ["-- roc: ${literal}"])
 	(Err(e), _) | (_, Err(e)) => "-- unsupported ${header}: ${Str.inspect(e)}"
@@ -308,7 +308,7 @@ rollup = |rows| {
 }
 
 ## One write block: the write, then the read whose result is compared.
-then_read : Surreal.Prepared(a), Surreal.Prepared(b) -> Surreal.Prepared((Try(a, Surreal.Error), Try(b, Surreal.Error)))
+then_read : Surreal.Prepared(a), Surreal.Prepared(b) -> Surreal.Prepared((Try(a, [SurrealErr(Surreal.Error)]), Try(b, [SurrealErr(Surreal.Error)])))
 then_read = |write, read| write.then(read)
 
 day_start : Surreal.Datetime
@@ -544,11 +544,11 @@ oslo_kennels : Surreal.Watch(Str)
 oslo_kennels = Surreal.from(kennels).filter(|k| k.site.get().name == "Oslo").select_value(|k| k.label).ready_live(definitions)
 
 ## Escape hatch: the server's own events for the fevered readings.
-fever_events : Try(Surreal.RawWatch(VitalLine), Surreal.Error)
+fever_events : Try(Surreal.RawWatch(VitalLine), [SurrealErr(Surreal.Error)])
 fever_events = Surreal.from(vitals).filter(|v| fever_fn.call2(v.temp_c, v.pulse)).select(vital_line).live_raw({})
 
 ## Escape hatch: the patches of each write to a reading.
-vital_patches : Try(Surreal.DiffWatch(Vital), Surreal.Error)
+vital_patches : Try(Surreal.DiffWatch(Vital), [SurrealErr(Surreal.Error)])
 vital_patches = Surreal.from(vitals).live_diff({})
 
 ## The readings in the database when the live blocks run: the retention
@@ -572,27 +572,27 @@ vital_edits = |day| {
 
 ## The rows in the result of a watch of readings when it starts, as the
 ## `-- snapshot:` literal.
-vital_snapshot : (Vital -> Bool) -> Try(Str, Surreal.Error)
+vital_snapshot : (Vital -> Bool) -> Try(Str, [SurrealErr(Surreal.Error)])
 vital_snapshot = |keep| {
 	rows = kept_vitals.keep_if(keep).map_try(|v| Ok({ ref: vitals.ref(v)?, row: vital_line(v) }))?
 	Surreal.Mirror.literal(rows)
 }
 
 ## The Mirror of a watch of readings: the notices of each write.
-vital_notices : List(Surreal.Edit(Vital)), (Vital -> Bool) -> Try(Str, Surreal.Error)
+vital_notices : List(Surreal.Edit(Vital)), (Vital -> Bool) -> Try(Str, [SurrealErr(Surreal.Error)])
 vital_notices = |edits, keep| Surreal.Mirror.notices_literal(edits.map_try(|e| Surreal.Mirror.notices(vitals, e, keep, vital_line))?)
 
 ## The text of a write, for a `-- live:` block.
-text_of : Surreal.Prepared(out) -> Try(Surreal.Statement, Surreal.Error)
+text_of : Surreal.Prepared(out) -> Try(Surreal.Statement, [SurrealErr(Surreal.Error)])
 text_of = |prepared| prepared.statement()
 
 ## The statements of the writes.
-vital_writes : List(Surreal.Edit(Vital)) -> Try(List(Surreal.Statement), Surreal.Error)
+vital_writes : List(Surreal.Edit(Vital)) -> Try(List(Surreal.Statement), [SurrealErr(Surreal.Error)])
 vital_writes = |edits| edits.map_try(|e| text_of(vitals.edit(e)))
 
 ## One `-- live:` block: the watch, the rows of its snapshot and the notices
 ## of its writes in Roc, and the writes.
-live_block : Str, Surreal.Watch(out), Try(Str, Surreal.Error), Try(Str, Surreal.Error), Try(List(Surreal.Statement), Surreal.Error) -> Str
+live_block : Str, Surreal.Watch(out), Try(Str, [SurrealErr(Surreal.Error)]), Try(Str, [SurrealErr(Surreal.Error)]), Try(List(Surreal.Statement), [SurrealErr(Surreal.Error)]) -> Str
 live_block = |header, watch, snapshot, notices, writes| {
 	written = match (snapshot, notices, writes) {
 		(Ok(rows), Ok(literal), Ok(statements)) => watch.block(header, ["-- snapshot: ${rows}", "-- roc: ${literal}"], statements)
@@ -610,7 +610,7 @@ late_fever = stored(reading("a", "2026-03-01T20:00:00Z", 85, 39.4))
 
 ## The view row of kennel `a` on the first day, after a write and after
 ## its delete: SurrealDB updates the row on each write of a reading.
-daily_notices : Vital -> Try(Str, Surreal.Error)
+daily_notices : Vital -> Try(Str, [SurrealErr(Surreal.Error)])
 daily_notices = |late| {
 	key = day_of(late)
 	ref = daily.group_ref(key)?
@@ -619,7 +619,7 @@ daily_notices = |late| {
 	Surreal.Mirror.notices_literal([update(day_line(key, rows.append(late))), update(day_line(key, rows))])
 }
 
-daily_snapshot : Try(Str, Surreal.Error)
+daily_snapshot : Try(Str, [SurrealErr(Surreal.Error)])
 daily_snapshot = match rollup(kept_vitals).map_try(|d| daily.group_ref({ kennel: d.kennel, day: d.day }).map_ok(|ref| { ref, row: d })) {
 	Ok(rows) => Surreal.Mirror.literal(rows)
 	Err(e) => Err(e)
@@ -641,17 +641,17 @@ jon_east : CaresFor
 jon_east = { id: "jon_c", from: carers.link("jon"), to: kennels.link("c"), lead: Bool.False }
 
 ## The notices of a write of a kennel, whose carers after the write are `edges`.
-kennel_step : Surreal.Edit(Kennel), List(CaresFor) -> Try(List(Surreal.Notice(Unattended)), Surreal.Error)
+kennel_step : Surreal.Edit(Kennel), List(CaresFor) -> Try(List(Surreal.Notice(Unattended)), [SurrealErr(Surreal.Error)])
 kennel_step = |edit, edges| Surreal.Mirror.notices(kennels, edit, |k| no_carer((k, edges)), |k| unattended_line((k, edges)))
 
 ## The notices of a write of an edge, with its kennel and the kennel's
 ## carers after the write, or `Gone`.
-care_step : Surreal.Edit(CaresFor), Try((Kennel, List(CaresFor)), [Gone]) -> Try(List(Surreal.Notice(Unattended)), Surreal.Error)
+care_step : Surreal.Edit(CaresFor), Try((Kennel, List(CaresFor)), [Gone]) -> Try(List(Surreal.Notice(Unattended)), [SurrealErr(Surreal.Error)])
 care_step = |edit, state| Surreal.Mirror.edge_notices(cares_for, edit, |e| e.to, |_| state, no_carer, unattended_line)
 
 ## The writes of the block `unattended` on a new kennel `c`, each with its
 ## notices. A write to a carer reaches the watch through the edge it deletes.
-unattended_steps : List({ write : Try(Surreal.Statement, Surreal.Error), notices : Try(List(Surreal.Notice(Unattended)), Surreal.Error) })
+unattended_steps : List({ write : Try(Surreal.Statement, [SurrealErr(Surreal.Error)]), notices : Try(List(Surreal.Notice(Unattended)), [SurrealErr(Surreal.Error)]) })
 unattended_steps = [
 	# case: a new kennel has no carer, so it enters
 	{ write: text_of(kennels.edit(Create(east))), notices: kennel_step(Create(east), []) },
@@ -678,7 +678,7 @@ ida_west : CaresFor
 ida_west = { id: "ida_d", from: carers.link("ida"), to: kennels.link("d"), lead: Bool.True }
 
 ## The writes of the block `unattended_read` on a new kennel `d`.
-read_steps : List({ write : Try(Surreal.Statement, Surreal.Error), notices : Try(List(Surreal.Notice(Unattended)), Surreal.Error) })
+read_steps : List({ write : Try(Surreal.Statement, [SurrealErr(Surreal.Error)]), notices : Try(List(Surreal.Notice(Unattended)), [SurrealErr(Surreal.Error)]) })
 read_steps = [
 	# case: a new kennel has no carer, so it enters
 	{ write: text_of(kennels.edit(Create(west))), notices: kennel_step(Create(west), []) },
@@ -701,7 +701,7 @@ north_wing = { ..north, label: "North wing" }
 fevered_edits : List(Surreal.Edit(Kennel))
 fevered_edits = [Replace(north, north_wing), Replace(north_wing, north)]
 
-fevered_kennels_snapshot : Try(Str, Surreal.Error)
+fevered_kennels_snapshot : Try(Str, [SurrealErr(Surreal.Error)])
 fevered_kennels_snapshot = match seed_kennels.keep_if(|k| has_fever(kept_vitals, k)).map_try(|k| kennels.ref(k).map_ok(|ref| { ref, row: k.label })) {
 	Ok(rows) => Surreal.Mirror.literal(rows)
 	Err(e) => Err(e)
@@ -714,20 +714,20 @@ south_fever = stored(reading("b", "2026-03-07T08:00:00Z", 140, 38.0))
 ## The notices of a write of a reading to the watch of the kennels with a
 ## fever: one for the kennel of the reading, with the readings `after` the
 ## write.
-fever_reach : Surreal.Edit(Vital), List(Vital) -> Try(List(Surreal.Notice(Str)), Surreal.Error)
+fever_reach : Surreal.Edit(Vital), List(Vital) -> Try(List(Surreal.Notice(Str)), [SurrealErr(Surreal.Error)])
 fever_reach = |edit, after| {
 	every = seed_kennels.map_try(|k| kennels.ref(k).map_ok(|ref| { ref, row: k }))?
 	reached = Surreal.Mirror.related(edit, every, |v, k| v.id.series() == kennels.id(k.id))
 	Surreal.Mirror.read_notices(vitals, edit, reached, |k| has_fever(after, k), |k| k.label)
 }
 
-fevered_kennels_notices : Try(Str, Surreal.Error)
+fevered_kennels_notices : Try(Str, [SurrealErr(Surreal.Error)])
 fevered_kennels_notices = match (fevered_edits.map_try(|e| Surreal.Mirror.notices(kennels, e, |k| has_fever(kept_vitals, k), |k| k.label)), fever_reach(Create(south_fever), kept_vitals.append(stored(south_fever))), fever_reach(Delete(south_fever), kept_vitals)) {
 	(Ok(lists), Ok(created), Ok(deleted)) => Surreal.Mirror.notices_literal(lists.concat([created, deleted]))
 	(Err(e), _, _) | (_, Err(e), _) | (_, _, Err(e)) => Err(e)
 }
 
-fevered_kennels_writes : Try(List(Surreal.Statement), Surreal.Error)
+fevered_kennels_writes : Try(List(Surreal.Statement), [SurrealErr(Surreal.Error)])
 fevered_kennels_writes = match (fevered_edits.map_try(|e| text_of(kennels.edit(e))), vital_writes([Create(south_fever), Delete(south_fever)])) {
 	(Ok(labels), Ok(readings)) => Ok(labels.concat(readings))
 	(Err(e), _) | (_, Err(e)) => Err(e)
@@ -748,7 +748,7 @@ Seen : (Kennel, List(CaresFor), List(Checks))
 
 ## The writes of the block `neglected` on a new kennel `e`, each with its
 ## notices. An edge of either table reaches the kennel.
-neglected_steps : List({ write : Try(Surreal.Statement, Surreal.Error), notices : Try(List(Surreal.Notice(Neglected)), Surreal.Error) })
+neglected_steps : List({ write : Try(Surreal.Statement, [SurrealErr(Surreal.Error)]), notices : Try(List(Surreal.Notice(Neglected)), [SurrealErr(Surreal.Error)]) })
 neglected_steps = {
 	node = |edit, cares, seen| Surreal.Mirror.notices(kennels, edit, |k| no_one((k, cares, seen)), |k| neglected_line((k, cares, seen)))
 	cared = |edit, state| Surreal.Mirror.edge_notices(cares_for, edit, |e| e.to, |_| state, no_one, neglected_line)
@@ -772,7 +772,7 @@ neglected_steps = {
 }
 
 ## The kennels with no carer and no check when the watch starts.
-neglected_snapshot : Try(Str, Surreal.Error)
+neglected_snapshot : Try(Str, [SurrealErr(Surreal.Error)])
 neglected_snapshot = {
 	seen = seed_kennels.map(|k| (k, seed_cares_for.keep_if(|e| e.to.id() == kennels.id(k.id)), []))
 	match seen.keep_if(no_one).map_try(|(k, cares, none)| kennels.ref(k).map_ok(|ref| { ref, row: neglected_line((k, cares, none)) })) {
@@ -782,7 +782,7 @@ neglected_snapshot = {
 }
 
 ## The notices of one write to two statements of `neglected`.
-both_seen : Try(List(Surreal.Notice(Neglected)), Surreal.Error), Try(List(Surreal.Notice(Neglected)), Surreal.Error) -> Try(List(Surreal.Notice(Neglected)), Surreal.Error)
+both_seen : Try(List(Surreal.Notice(Neglected)), [SurrealErr(Surreal.Error)]), Try(List(Surreal.Notice(Neglected)), [SurrealErr(Surreal.Error)]) -> Try(List(Surreal.Notice(Neglected)), [SurrealErr(Surreal.Error)])
 both_seen = |first, second| Ok(first?.concat(second?))
 
 oslo : Site
@@ -806,17 +806,17 @@ KennelAt : (Kennel, Site)
 
 ## The kennels after a write to the sites: each seed kennel with its site
 ## in `after`.
-kennels_at : List(Site) -> Try(List({ ref : Surreal.Ref, row : KennelAt }), Surreal.Error)
+kennels_at : List(Site) -> Try(List({ ref : Surreal.Ref, row : KennelAt }), [SurrealErr(Surreal.Error)])
 kennels_at = |after| seed_kennels.map_try(
 	|k| match after.find_first(|site| sites.id(site.id) == k.site.id()) {
 		Ok(site) => kennels.ref(k).map_ok(|ref| { ref, row: (k, site) })
-		Err(_) => Err(Unsupported("a seed kennel is at a seed site"))
+		Err(_) => Err(SurrealErr(Unsupported("a seed kennel is at a seed site")))
 	},
 )
 
 ## The notices of a write to the sites, which are `after` it, to a watch
 ## that reads the site of each kennel: one for each kennel at the site.
-site_step : Surreal.Edit(Site), List(Site), (KennelAt -> Bool), (KennelAt -> out) -> Try(List(Surreal.Notice(out)), Surreal.Error)
+site_step : Surreal.Edit(Site), List(Site), (KennelAt -> Bool), (KennelAt -> out) -> Try(List(Surreal.Notice(out)), [SurrealErr(Surreal.Error)])
 site_step = |edit, after, keep, show| {
 	written = match edit {
 		Create(site) | Replace(_, site) | Delete(site) => sites.id(site.id)
@@ -849,11 +849,11 @@ site_writes = {
 
 ## The rows in the result of a watch that reads the site of each kennel,
 ## when it starts.
-site_snapshot : (KennelAt -> Bool), (KennelAt -> out) -> Try(List({ ref : Surreal.Ref, row : out }), Surreal.Error)
+site_snapshot : (KennelAt -> Bool), (KennelAt -> out) -> Try(List({ ref : Surreal.Ref, row : out }), [SurrealErr(Surreal.Error)])
 site_snapshot = |keep, show| Ok(kennels_at(seed_sites)?.keep_if(|r| keep(r.row)).map(|r| { ref: r.ref, row: show(r.row) }))
 
 ## The notices of `site_writes` to a watch that reads the site of each kennel.
-site_notices : (KennelAt -> Bool), (KennelAt -> out) -> Try(List(List(Surreal.Notice(out))), Surreal.Error)
+site_notices : (KennelAt -> Bool), (KennelAt -> out) -> Try(List(List(Surreal.Notice(out))), [SurrealErr(Surreal.Error)])
 site_notices = |keep, show| site_writes.map_try(|w| site_step(w.edit, w.after, keep, show))
 
 site_label : KennelAt -> KennelSite
@@ -956,17 +956,17 @@ oslo_kennels_block = match (site_snapshot(is_oslo, kennel_label), site_notices(i
 }
 
 ## The notices of one write to two statements.
-both : Try(List(Surreal.Notice(Unattended)), Surreal.Error), Try(List(Surreal.Notice(Unattended)), Surreal.Error) -> Try(List(Surreal.Notice(Unattended)), Surreal.Error)
+both : Try(List(Surreal.Notice(Unattended)), [SurrealErr(Surreal.Error)]), Try(List(Surreal.Notice(Unattended)), [SurrealErr(Surreal.Error)]) -> Try(List(Surreal.Notice(Unattended)), [SurrealErr(Surreal.Error)])
 both = |first, second| Ok(first?.concat(second?))
 
-unattended_notices : Try(Str, Surreal.Error)
+unattended_notices : Try(Str, [SurrealErr(Surreal.Error)])
 unattended_notices = match unattended_steps.map_try(|step| step.notices) {
 	Ok(lists) => Surreal.Mirror.notices_literal(lists)
 	Err(e) => Err(e)
 }
 
 ## The kennels with no carer when the watch starts.
-unattended_snapshot : Try(Str, Surreal.Error)
+unattended_snapshot : Try(Str, [SurrealErr(Surreal.Error)])
 unattended_snapshot = {
 	with_edges = seed_kennels.map(|k| (k, seed_cares_for.keep_if(|e| e.to.id() == kennels.id(k.id))))
 	match with_edges.keep_if(no_carer).map_try(|(k, edges)| kennels.ref(k).map_ok(|ref| { ref, row: unattended_line((k, edges)) })) {

@@ -1155,14 +1155,14 @@ view_block = match Surreal.schema([ward_def, bed_def, ward_beds_def]) {
 # --------------------------------------------------------------- the script
 
 ## One block: the statement, then the Roc result for the same question.
-block : Str, Surreal.Prepared(out), Try(Str, Surreal.Error) -> Str
+block : Str, Surreal.Prepared(out), Try(Str, [SurrealErr(Surreal.Error)]) -> Str
 block = |header, prepared, reference| match (prepared.statement(), reference) {
 	(Ok(st), Ok(literal)) => st.block(header, ["-- roc: ${literal}"])
 	(Err(e), _) | (_, Err(e)) => "-- unsupported ${header}: ${Str.inspect(e)}"
 }
 
 ## A write, then the rows it changed.
-then_read : Surreal.Prepared(a), Surreal.Prepared(b) -> Surreal.Prepared((Try(a, Surreal.Error), Try(b, Surreal.Error)))
+then_read : Surreal.Prepared(a), Surreal.Prepared(b) -> Surreal.Prepared((Try(a, [SurrealErr(Surreal.Error)]), Try(b, [SurrealErr(Surreal.Error)])))
 then_read = |first, second| first.then(second)
 
 package_queries : List(Str)

@@ -44,7 +44,7 @@ with it. See [Requirements](#requirements).
 | Modules | `Surreal` (the whole public API). `src/internal.roc` is a second header that also exposes `Ql`, `Encode`, `Types`, `Translate`, `Schema`, `Diff`, `Rpc` and `HttpRpc`, for the tests |
 | Dependencies | [roc-cbor](https://github.com/Karakatiza666/roc-cbor) 0.6.0, [roc-websocket](https://github.com/Karakatiza666/roc-websocket) 0.0.7 |
 | Examples only | [roc-basic-cli-websocket](https://github.com/Karakatiza666/roc-basic-cli-websocket) 0.0.5 (basic-cli 0.28.1), [roc-basic-webserver-websocket](https://github.com/Karakatiza666/roc-basic-webserver-websocket) 0.0.4 (basic-webserver 0.22.0) |
-| Compiler | the `reify` branch of [Karakatiza666/roc](https://github.com/Karakatiza666/roc), at commit `088b75882c` (reify nightly `nightly-reify-2026-11-27-088b758`, based on Roc nightly 2026-11-27), pinned in `.roc-version` |
+| Compiler | the `reify` branch of [Karakatiza666/roc](https://github.com/Karakatiza666/roc), at commit `8d2a5d2c79` (reify nightly `nightly-reify-2026-11-30-8d2a5d2`, based on Roc nightly 2026-11-30), pinned in `.roc-version` |
 | Database | SurrealDB 4.0.1. Migrations need a database at compatibility level 4 |
 | Tests | `scripts/all_tests.sh` |
 | License | UPL-1.0 (`LICENSE`) |
@@ -79,7 +79,7 @@ basic-webserver" for the rest of an app):
 app [main!] {
 	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
 	cli_ws: "https://github.com/Karakatiza666/roc-basic-cli-websocket/releases/download/0.0.5/AZpgG3RszEahBa67zc9yCJcAKe4MKw5HucDouNpi727b.tar.zst",
-	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.7/GmmmksuRvWozYUxkdNZoPYrhJHei38YWNJNrNgNR96nJ.tar.zst",
+	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.8/7PMPDrGE14VQcxhfyv4HxvF5u5sspMBsAGGz7voeMnaM.tar.zst",
 }
 
 import pf.Stdout
@@ -87,32 +87,32 @@ import surreal.Surreal
 ```
 
 The app must be compiled with the compiler of the next section. The release
-URL (`<hash>` in `.../releases/download/0.0.7/<hash>.tar.zst`) is in the notes
+URL (`<hash>` in `.../releases/download/0.0.8/<hash>.tar.zst`) is in the notes
 of each [release](https://github.com/Karakatiza666/roc-reify-surrealdb/releases),
-and `scripts/bundle.sh 0.0.7` prints it.
+and `scripts/bundle.sh 0.0.8` prints it.
 
 ## Requirements
 
 The compiler is the `reify` branch of
 [github.com/Karakatiza666/roc](https://github.com/Karakatiza666/roc), at commit
-`088b75882c`. It is based on Roc nightly 2026-11-27 (upstream commit
-`f79ae91`). A release of this package names its commit in `.roc-version`, in
+`8d2a5d2c79`. It is based on Roc nightly 2026-11-30 (upstream commit
+`67e986d`). A release of this package names its commit in `.roc-version`, in
 the form `reify-<the 40 digits of the commit>`:
 
 ```
-reify-088b75882c6f66c2d442250f844165c02beea623
+reify-8d2a5d2c797927e0baba9a40ade474942d612251
 ```
 
 The reify nightly
-[`nightly-reify-2026-11-27-088b758`](https://github.com/Karakatiza666/roc-reify-nightlies/releases/tag/nightly-reify-2026-11-27-088b758)
+[`nightly-reify-2026-11-30-8d2a5d2`](https://github.com/Karakatiza666/roc-reify-nightlies/releases/tag/nightly-reify-2026-11-30-8d2a5d2)
 has a prebuilt `roc` of that commit for Linux (x86_64, arm64), macOS (x86_64,
 Apple silicon) and Windows (x86_64).
 
 ```sh
-curl -LO https://github.com/Karakatiza666/roc-reify-nightlies/releases/download/nightly-reify-2026-11-27-088b758/roc_nightly-reify-linux_x86_64-2026-11-27-088b758.tar.gz
-tar -xzf roc_nightly-reify-linux_x86_64-2026-11-27-088b758.tar.gz
-export ROC=$PWD/roc_nightly-reify-linux_x86_64-2026-11-27-088b758/roc
-$ROC version                      # nightly-reify-2026-11-27-088b758
+curl -LO https://github.com/Karakatiza666/roc-reify-nightlies/releases/download/nightly-reify-2026-11-30-8d2a5d2/roc_nightly-reify-linux_x86_64-2026-11-30-8d2a5d2.tar.gz
+tar -xzf roc_nightly-reify-linux_x86_64-2026-11-30-8d2a5d2.tar.gz
+export ROC=$PWD/roc_nightly-reify-linux_x86_64-2026-11-30-8d2a5d2/roc
+$ROC version                      # nightly-reify-2026-11-30-8d2a5d2
 ```
 
 To build it from source instead, use [Zig 0.17.1](https://ziglang.org/download/)
@@ -121,9 +121,9 @@ and point `ROC` at the `roc` binary it makes:
 ```sh
 git clone https://github.com/Karakatiza666/roc.git
 cd roc
-git checkout 088b75882c6f66c2d442250f844165c02beea623
+git checkout 8d2a5d2c797927e0baba9a40ade474942d612251
 zig build roc                     # a Debug compiler, zig-out/bin/roc
-./zig-out/bin/roc version         # debug-088b7588
+./zig-out/bin/roc version         # debug-8d2a5d2c
 export ROC=$PWD/zig-out/bin/roc
 ```
 
@@ -171,7 +171,7 @@ The app names basic-cli and the WebSocket adapter
 app [main!] {
 	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
 	cli_ws: "https://github.com/Karakatiza666/roc-basic-cli-websocket/releases/download/0.0.5/AZpgG3RszEahBa67zc9yCJcAKe4MKw5HucDouNpi727b.tar.zst",
-	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.7/GmmmksuRvWozYUxkdNZoPYrhJHei38YWNJNrNgNR96nJ.tar.zst",
+	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.8/7PMPDrGE14VQcxhfyv4HxvF5u5sspMBsAGGz7voeMnaM.tar.zst",
 }
 
 import pf.OsStr
@@ -238,7 +238,7 @@ app [Context, program] {
 	http: "https://github.com/roc-lang/http/releases/download/1.0.0/6ZUwqYhCS8PU9Mo6MF7oV82ET2o7KYb57CLKDq4cq4sS.tar.zst",
 	pf: platform "https://github.com/roc-lang/basic-webserver/releases/download/0.22.0/BM2BUXA8mwbcoKPUfRV8cLtsUdnsSBPwjNLPRUJQAQ7Q.tar.zst",
 	bws_ws: "https://github.com/Karakatiza666/roc-basic-webserver-websocket/releases/download/0.0.4/CVdw532jo8EfTqYFZjfGismeWHjfuVPTfj6ofaKGcAmU.tar.zst",
-	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.7/GmmmksuRvWozYUxkdNZoPYrhJHei38YWNJNrNgNR96nJ.tar.zst",
+	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.8/7PMPDrGE14VQcxhfyv4HxvF5u5sspMBsAGGz7voeMnaM.tar.zst",
 }
 
 import pf.Server
@@ -391,7 +391,7 @@ for each query. It takes about half a minute, so it does not run by default.
 The release bundle has its own scripts:
 
 ```sh
-ROC=/path/to/fork/zig-out/bin/roc scripts/bundle.sh 0.0.7  # dist/<hash>.tar.zst, its file list and its release URL
+ROC=/path/to/fork/zig-out/bin/roc scripts/bundle.sh 0.0.8  # dist/<hash>.tar.zst, its file list and its release URL
 ROC=/path/to/fork/zig-out/bin/roc scripts/test_bundle.sh   # checks the examples against the bundle
 ```
 
@@ -1386,7 +1386,7 @@ values of the type of the query. `prepare(params)` is the one way to make a stat
 of a query or a write. It gives a `Surreal.Prepared(out)` that
 knows the type of its result. A query with no parameter takes `ready()` in place of `prepare({})`. `prepared.statement()` is its text for a script or a test (a `Statement`: `to_script()`, `block(header, directives)`), `prepared.request()` the request that a session sends (a `Surreal.Request`: the text with a `$name` for each value, `query()`, and the values as CBOR, `vars()`), and `to_surql()` the text with a `$name` for each parameter. `Session.run!` sends the request with
 the RPC method `query`, the values in its `vars`, and reads the reply as `out`, with the readers of
-"Decoding". The result is `{ session, result : Try(out, Surreal.Error) }`:
+"Decoding". The result is `{ session, result : Try(out, [SurrealErr(Surreal.Error)]) }`:
 a statement that fails is `Server(error)`, typed by the server's kind (see
 "Errors").
 
@@ -1524,7 +1524,7 @@ stocked = create.begin().then(insert).then(rows).commit()
 # BEGIN; CREATE bin:⟨b3⟩ .. RETURN AFTER; INSERT INTO bin [..] RETURN AFTER; SELECT .. FROM bin; COMMIT;
 match session.run!(stocked).result {
 	Ok(((created, inserted), after)) => ..
-	Err(Aborted({ at: 1, error: Unique({ fields: ["label"], .. }) })) => "the insert has a label that is taken"
+	Err(SurrealErr(Aborted({ at: 1, error: Unique({ fields: ["label"], .. }) }))) => "the insert has a label that is taken"
 	Err(e) => Str.inspect(e)
 }
 ```
@@ -1791,7 +1791,7 @@ Every call has one error type, `Surreal.Error` (`Ql.Error`):
 | `Aborted({ at, error })` | A statement failed a transaction of `Transaction.commit` | The part that failed it, and its `ServerError` (see "Transactions") |
 | `Migration({ name, problem })` | `Surreal.migration`, `Surreal.check` or `migrate!` refuses a file or a history | The file ("" for `check` and `Level`), and `Changed`, `OutOfOrder`, `Edit`, `Text(why)`, `Legacy`, `Level({ found })` or `Unplanned(statements)` (see "Migrations") |
 
-`run!` and `await!` give `{ session, result : Try(out, Surreal.Error) }`,
+`run!` and `await!` give `{ session, result : Try(out, [SurrealErr(Surreal.Error)]) }`,
 the same on both transports: the session always comes back, and `result`
 has the rows or any of the errors. A `Transport` or `WebSocket` error ends
 the session, and the app opens a new one.
@@ -1832,7 +1832,7 @@ An app matches on the tag, as Ecto's `unique_constraint` does:
 ```roc
 match session.run!(bins.create(bin)).result {
 	Ok(rows) => ..
-	Err(Server(Unique({ table: "bin", fields: ["label"], .. }))) => "the label is taken"
+	Err(SurrealErr(Server(Unique({ table: "bin", fields: ["label"], .. })))) => "the label is taken"
 	Err(e) => Str.inspect(e)
 }
 ```
@@ -2598,7 +2598,7 @@ A reason that starts with "By design" is a limit of a live query that stays.
 | A query fragment that calls a method of its query needs an annotation | `whole = \|q\| q.select(\|r\| r)` with no annotation is a type error: the type of `q` is not known where the lambda is checked, so the lambda is a plain function and not a `Code`. Annotate it with open rows, as `Clinic.recent` and `Clinic.by_id` are. By design (Y1b in `roc-reify-structural-proposal.md`) |
 | A `??` default in a record of a union arm is not in the schema | An arm has no field definition, so a write from outside the program that leaves the field out is refused by the field's `TYPE`, not filled (verified). A write from Roc always has the field |
 | A `??` default that is not a literal is refused | The type does not carry its value (`DefaultComputed`), so the schema cannot give it to the database. Give a literal default, or remove the `??` and use `.default_by(..)` |
-| A refusal is an `Err(Unsupported(..))` value, not a compile error at the source line | The message names the clause instead (`in `filter`: ..`, see "Errors"). `Code.refuse_or` takes the index of a node, and `Code.Tree`, which the translator walks, has none. `refuse_or` gives a compile error when the compiler runs the translator and its fallback (it could be the same `Err(Unsupported(..))`) when the program runs it, so one entry point could give both. A library copy of the tree builder that keeps indices would repeat the compiler's normal form logic. A compiler change, an index on each node of `Code.Tree`, makes it small |
+| A refusal is an `Err(SurrealErr(Unsupported(..)))` value, not a compile error at the source line | The message names the clause instead (`in `filter`: ..`, see "Errors"). `Code.refuse_or` takes the index of a node, and `Code.Tree`, which the translator walks, has none. `refuse_or` gives a compile error when the compiler runs the translator and its fallback (it could be the same `Err(SurrealErr(Unsupported(..)))`) when the program runs it, so one entry point could give both. A library copy of the tree builder that keeps indices would repeat the compiler's normal form logic. A compiler change, an index on each node of `Code.Tree`, makes it small |
 | `SELECT *` and `FETCH` are in `Surreal.Unchecked` only | `*` gives `id` as a record id and the fields that the row type does not have. `FETCH` names a column of the result, not a field of the row, so `Unchecked.fetch` takes the path as text. Its row, `Unchecked.Row`, has no fields in Roc (`Surreal.Unchecked`) |
 | `order_by` takes one column of the result | SurrealDB orders by a field path only, and does not order by a path through a link or into an aliased column (verified). Select the value as a column and order by the column. Several keys are several calls |
 | Each read of a field through a link is a traversal of its own | Two reads of one link are two traversals. A whole linked row is one |
@@ -2662,6 +2662,32 @@ The cost of a new feature is small and local:
   and its `??`, and each query uses functions that the application also calls.
 
 ## Changes
+
+### 0.0.8
+
+Compiler pin `8d2a5d2c79`, the reify nightly `nightly-reify-2026-11-30-8d2a5d2`
+(Roc nightly 2026-11-30). An app that uses this package needs this compiler.
+SurrealDB, roc-cbor and roc-websocket are those of 0.0.7.
+
+- The compiler. The reify branch is rebased on Roc nightly 2026-11-30, with
+  fixes for a tag union that repeats a tag (the alias `Surreal.Error` below)
+  and for a crash of `roc check examples/monitoring.roc` with an empty cache.
+- Every call that can fail gives its error in one tag,
+  `Err(SurrealErr(error))`, where `error` is a `Surreal.Error`. `?` now mixes
+  it with the errors of other calls, such as basic-cli's
+  `[Interrupted, StdoutErr(IOErr)]`, with no `? Tag` or `map_err` around each
+  call. A match adds the tag: `Err(Server(Unique(..)))` becomes
+  `Err(SurrealErr(Server(Unique(..))))`, and an annotation
+  `Try(a, Surreal.Error)` becomes `Try(a, [SurrealErr(Surreal.Error)])`.
+  An old pattern in a `match` gives the warning "unmatchable pattern", but an
+  old comparison, such as `expect result == Err(Server(..))`, still compiles
+  and is now always false: search the tests for `Err(` too.
+  `result` of `run!` and `await!`, the pair of `Prepared.then` and the items of
+  `Session.stream` have the same error. `Unread(error)` of `next!` and
+  `Unreadable(error)` of `DiffView.get` keep the plain `Surreal.Error`. See
+  [Chain with `?`](docs/errors.md#chain-with-).
+- `Surreal.Error` is a plain tag union (it was a nominal type with the same
+  tags).
 
 ### 0.0.7
 

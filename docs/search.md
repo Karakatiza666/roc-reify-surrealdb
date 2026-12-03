@@ -34,7 +34,7 @@ An analyzer says how a text is cut into terms. A full-text index and a search us
 clinical : Surreal.Analyzer
 clinical = Surreal.analyzer("clinical", [Class], [Lowercase])
 
-schema_text : Try(Str, Surreal.Error)
+schema_text : Try(Str, [SurrealErr(Surreal.Error)])
 schema_text = Surreal.schema([clinical.define()])
 ```
 
@@ -217,7 +217,7 @@ After you define the index, SurrealDB refuses a vector of another size. A real r
 CREATE chart:⟨c9⟩ CONTENT { body: 'Short.', embedding: [1f, 0f], patient: 'rex' } RETURN AFTER;
 ```
 
-The session gave `Err(Server(Other({ kind: "Internal", message: "Incorrect vector dimension (2). Expected a vector of 3 dimension." })))`. See [Server errors](errors.md#server-errors).
+The session gave `Err(SurrealErr(Server(Other({ kind: "Internal", message: "Incorrect vector dimension (2). Expected a vector of 3 dimension." }))))`. See [Server errors](errors.md#server-errors).
 
 ## Nearest rows
 

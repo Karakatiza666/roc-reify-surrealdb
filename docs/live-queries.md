@@ -56,7 +56,7 @@ started = session.live!(fevered).map_err(Str.inspect)?
 
 A `View` has `rows()` (the rows), `members()` and `apply(change)`. Call `view.apply(change)` for each change to keep your copy of the result current. The Roc `View` has no order. Sort the rows yourself.
 
-A session over HTTP cannot watch. `live!`, `next!`, `stream` and `kill!` give `Err(Unsupported(..))` with the text `a watch reads the messages that the server pushes, and this session's connection gives none`. `session.pushes()` tells you before you try.
+A session over HTTP cannot watch. `live!`, `next!`, `stream` and `kill!` give `Err(SurrealErr(Unsupported(..)))` with the text `a watch reads the messages that the server pushes, and this session's connection gives none`. `session.pushes()` tells you before you try.
 
 There are three kinds of watch:
 
@@ -107,7 +107,7 @@ Each call gives the session and the watch after it. Use those two for the next c
 | Rule | Detail |
 | --- | --- |
 | Transport | `Transport.websocket_timed`, over an adapter with `receive_within!` (roc-basic-cli-websocket has one) |
-| Other transports | `Transport.websocket` (basic-webserver) and HTTP give `Err(Unsupported(..))` before anything is read |
+| Other transports | `Transport.websocket` (basic-webserver) and HTTP give `Err(SurrealErr(Unsupported(..)))` before anything is read |
 | Notices already received | The inbox gives them first, with no wait |
 | `TimedOut` | Nothing is lost. Use the session and the watch that the call gave back |
 | What `ms` bounds | The wait for one message. A message that gives no change (a reply, a notice of another watch) starts the wait again. A ping does not count |
@@ -336,7 +336,7 @@ A create replaces the whole row. A delete replaces it with `NULL`. `field` reads
 
 ```roc
 # Fragment: uses `vitals` and `Vital` from examples/watch.roc. `view` starts as `Surreal.DiffView.empty({})`.
-vital_patches : Try(Surreal.DiffWatch(Vital), Surreal.Error)
+vital_patches : Try(Surreal.DiffWatch(Vital), [SurrealErr(Surreal.Error)])
 vital_patches = Surreal.from(vitals).live_diff({})
 
 # for each Got(patch):

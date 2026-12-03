@@ -84,8 +84,8 @@ expect Surreal.from(orders).select(order_line).limit(2).query().select(|r| r).or
 # SurrealDB orders by a field path only. It accepts a path through a link
 # or into a column and leaves the rows unordered, and refuses a call, so the
 # key is one column of the result.
-column_order : Surreal.Error
-column_order = Unsupported("`order_by` orders by one column of the result, `|r| r.column`: SurrealDB orders by a field path only, and does not order by a path into a column or through a link (it accepts one and leaves the rows unordered). Select the value as a column of its own and order by that column")
+column_order : [SurrealErr(Surreal.Error)]
+column_order = SurrealErr(Unsupported("`order_by` orders by one column of the result, `|r| r.column`: SurrealDB orders by a field path only, and does not order by a path into a column or through a link (it accepts one and leaves the rows unordered). Select the value as a column of its own and order by that column"))
 
 expect Surreal.from(orders).select(|o| { id: o.id, customer: o.customer }).order_by(|r| r.customer.get().name, Asc).to_surql() == Err(column_order)
 expect Surreal.from(customers).select(|c| c).order_by(|r| r.address.city, Asc).to_surql() == Err(column_order)
@@ -93,8 +93,8 @@ expect Surreal.from(customers).select(|c| c).order_by(|r| r.name.count_utf8_byte
 expect Surreal.from(orders).select(|o| { id: o.id, who: o.customer.get().name }).order_by(|r| r.who, Asc).to_surql() == Ok("SELECT record::id(id) AS id, customer.name AS who FROM order ORDER BY who")
 # A `select_value` is ordered by a path of the source row: the value, or a
 # field of it, with no link, `id` or computed value on the way.
-value_order : Surreal.Error
-value_order = Unsupported("`order_by` of a `select_value` reads the value as a field path of the source row, and this value is computed, read through a link or `id`: SurrealDB orders by a field path only. Take `select` with the value as a column and order by the column")
+value_order : [SurrealErr(Surreal.Error)]
+value_order = SurrealErr(Unsupported("`order_by` of a `select_value` reads the value as a field path of the source row, and this value is computed, read through a link or `id`: SurrealDB orders by a field path only. Take `select` with the value as a column and order by the column"))
 
 expect Surreal.from(customers).select_value(|c| c.address).order_by(|a| a.city, Desc).to_surql() == Ok("SELECT VALUE address FROM customer ORDER BY address.city DESC")
 expect Surreal.from(orders).select_value(|o| o.total * 2).order_by(|t| t, Desc).to_surql() == Err(value_order)
@@ -106,11 +106,11 @@ expect Surreal.from(orders).select_value(|o| o.total).order_by(|t| t, Desc).limi
 expect Surreal.from(customers).select_value(|c| c).to_surql() == Ok("SELECT VALUE { address: address, id: record::id(id), name: name, tags: tags } FROM customer")
 expect Surreal.from(customers).select_value(|c| c).order_by(|c| c.name, Asc).to_surql() == Ok("SELECT VALUE { address: address, id: record::id(id), name: name, tags: tags } FROM customer ORDER BY name")
 # A group key has a part, and each part is a column of the result.
-expect Surreal.from(orders).group_by(|_| {}).aggregate(|_, rows| { n: rows.len().to_i64_wrap() }).to_surql() == Err(Unsupported("`group_by(|_| {})` groups by a key of no parts, and SurrealDB has no `GROUP BY` of nothing. `GROUP ALL` is not the same: it gives one row for no rows. Take `totals`"))
-expect Surreal.from(orders).group_by(|o| o.total).aggregate(|_, rows| { n: rows.len().to_i64_wrap() }).to_surql() == Err(Unsupported("the group key part `total` is not a column of the result: SurrealDB groups by a selected column only (\"Missing group idiom\"). Return the key, or its part, from the function of `aggregate`"))
+expect Surreal.from(orders).group_by(|_| {}).aggregate(|_, rows| { n: rows.len().to_i64_wrap() }).to_surql() == Err(SurrealErr(Unsupported("`group_by(|_| {})` groups by a key of no parts, and SurrealDB has no `GROUP BY` of nothing. `GROUP ALL` is not the same: it gives one row for no rows. Take `totals`")))
+expect Surreal.from(orders).group_by(|o| o.total).aggregate(|_, rows| { n: rows.len().to_i64_wrap() }).to_surql() == Err(SurrealErr(Unsupported("the group key part `total` is not a column of the result: SurrealDB groups by a selected column only (\"Missing group idiom\"). Return the key, or its part, from the function of `aggregate`")))
 expect Surreal.from(orders).totals(|rows| { n: rows.len(), revenue: rows.map(|o| o.total).sum() }).to_surql() == Ok("SELECT count() AS n, math::sum(total) AS revenue FROM order GROUP ALL")
 expect Surreal.from(orders).filter(|o| o.total > 10).totals(|rows| { big: rows.keep_if(|o| o.payment == Cash).len(), mean: Surreal.Math.mean(rows.map(|o| o.total.to_f64())) }).to_surql() == Ok("SELECT count(payment = 'Cash') AS big, math::mean(<float>total) AS mean FROM order WHERE total > 10.0dec GROUP ALL")
-expect Surreal.from(orders).totals(|rows| { mid: Surreal.Math.median(rows.map(|o| o.total.to_f64())) }).to_surql() == Err(Unsupported("in `totals`: `math::median` of no rows is `NONE`, not a number, and `totals` always gives one row; take the median per group with `group_by`"))
+expect Surreal.from(orders).totals(|rows| { mid: Surreal.Math.median(rows.map(|o| o.total.to_f64())) }).to_surql() == Err(SurrealErr(Unsupported("in `totals`: `math::median` of no rows is `NONE`, not a number, and `totals` always gives one row; take the median per group with `group_by`")))
 expect Surreal.from(orders).filter_by(|p, o| o.total > p.least).totals(|rows| { n: rows.len() }).prepare({ least: 2 }).request().map_ok(|r| r.to_script()) == Ok("LET $least = 2.0dec;\nSELECT count() AS n FROM order WHERE total > $least GROUP ALL;")
 # A `U64` parameter: an `int`, or a decimal above the range of an `int`.
 expect Surreal.from(orders).filter_by(|p, o| o.items.len() >= p.least).select_value(|o| o.id).prepare({ least: 2 }).request().map_ok(|r| r.to_script()) == Ok("LET $least = 2u64;\nSELECT VALUE record::id(id) FROM order WHERE $least <= items.len();")
@@ -160,7 +160,7 @@ expect whole_by_id(Surreal.from(customers)).to_surql() == Ok("SELECT address, re
 # A whole row has the fields of its Roc type, with `id` as the key.
 expect Surreal.from(customers).select(|r| r).to_surql() == Ok("SELECT address, record::id(id) AS id, name, tags FROM customer")
 expect Surreal.from(purchased).select(|r| r).to_surql() == Ok("SELECT in AS ⟨from⟩, record::id(id) AS id, quantity, out AS to FROM purchased")
-expect Surreal.from(customers).outgoing(purchased).select(|r| r).to_surql() == Err(Unsupported("in `select`: a pair of a row and its edges is not a record; select its columns with `select(|(row, edges)| { .. })`"))
+expect Surreal.from(customers).outgoing(purchased).select(|r| r).to_surql() == Err(SurrealErr(Unsupported("in `select`: a pair of a row and its edges is not a record; select its columns with `select(|(row, edges)| { .. })`")))
 # A whole linked row is a destructure of the same fields: a link, a link in a list of records, an edge end, an edge.
 expect Surreal.from(orders).select(|o| { customer: o.customer.get(), total: o.total }).to_surql() == Ok("SELECT customer.{ address, id: record::id(id), name, tags } AS customer, total AS total FROM order")
 expect Surreal.from(orders).select_value(|o| o.customer.get()).to_surql() == Ok("SELECT VALUE customer.{ address, id: record::id(id), name, tags } FROM order")
@@ -188,7 +188,7 @@ sponsor_line = |m| {
 expect Surreal.from(members).select(sponsor_line).to_surql() == Ok("SELECT record::id(id) AS id, (IF sponsor IS NONE THEN NONE ELSE sponsor.{ address, id: record::id(id), name, tags } END) AS sponsor FROM member")
 expect Surreal.from(members).select(|m| { sponsor: m.?sponsor.map_ok(|s| s.get()) }).to_surql() == Ok("SELECT (IF sponsor IS NONE THEN NONE ELSE sponsor.{ address, id: record::id(id), name, tags } END) AS sponsor FROM member")
 expect Surreal.from(members).select(|m| { name: m.?sponsor.map_ok(|s| s.get().name) ?? "none" }).to_surql() == Ok("SELECT sponsor.name ?? 'none' AS name FROM member")
-expect Surreal.from(members).select(|m| { zip: m.?sponsor.map_ok(|s| s.get().address.?zip) }).to_surql() == Err(Unsupported("in `select`: a `Try` that holds a `Try` has no SurrealQL form; NONE stands for the error of both"))
+expect Surreal.from(members).select(|m| { zip: m.?sponsor.map_ok(|s| s.get().address.?zip) }).to_surql() == Err(SurrealErr(Unsupported("in `select`: a `Try` that holds a `Try` has no SurrealQL form; NONE stands for the error of both")))
 # Without the annotation, `Ok` and `Err` are tags of a union.
 expect Surreal.from(members).select(
 	|m| {
@@ -197,7 +197,7 @@ expect Surreal.from(members).select(
 			Err(_) => Err(NoSponsor)
 		},
 	},
-).to_surql() == Err(Unsupported("in `select`: the payload of `Ok` is a record the clause does not build field by field; annotate the value as a `Try`, whose `Err` is NONE"))
+).to_surql() == Err(SurrealErr(Unsupported("in `select`: the payload of `Ok` is a record the clause does not build field by field; annotate the value as a `Try`, whose `Err` is NONE")))
 
 # An optional record: a path of fields folds the test of NONE (a field of NONE
 # is NONE). A call, or a link traversal in a `match`, keeps it.
@@ -253,7 +253,7 @@ expect Surreal.from(orders).select_value(|o| o.customer.get()).limit(1).query().
 expect Surreal.from(orders).group_by(|o| o.customer.get().address.city).aggregate(|city, rows| { city, n: rows.len().to_i64_wrap() }).query().filter_by(|p, r| r.n >= p.least).select(|r| r).prepare({ least: 2 }).request().map_ok(|r| r.to_script()) == Ok("LET $least = 2;\nSELECT city, n FROM (SELECT customer.address.city AS city, count() AS n FROM order GROUP BY city) WHERE $least <= n;")
 # A row of the table keeps its edges after a projection of the whole row. A row of a subquery has none.
 expect Surreal.from(customers).select(|r| r).query().outgoing(purchased).select(|(c, bought)| { name: c.name, n: bought.len() }).to_surql() == Ok("SELECT ->purchased.len() AS n, name AS name FROM customer")
-expect Surreal.from(customers).select(|r| r).limit(2).query().outgoing(purchased).select(|(c, bought)| { name: c.name, n: bought.len() }).to_surql() == Err(Unsupported("only a row of a table has edges; take `outgoing` or `incoming` before `select`"))
+expect Surreal.from(customers).select(|r| r).limit(2).query().outgoing(purchased).select(|(c, bought)| { name: c.name, n: bought.len() }).to_surql() == Err(SurrealErr(Unsupported("only a row of a table has edges; take `outgoing` or `incoming` before `select`")))
 expect Surreal.from(orders).select(order_line).limit(2).query().group_by(|r| r.who).aggregate(|who, rows| { who, n: rows.len() }).to_surql() == Ok("SELECT count() AS n, who AS who FROM (SELECT total AS total, customer.name AS who FROM order ORDER BY id LIMIT 2) GROUP BY who")
 
 # ------------------------------------------------------ unchecked
@@ -288,10 +288,10 @@ expect Surreal.from(orders).select(|r| r).prepare({}).request().map_ok(|r| r.var
 expect orders_over(5, Surreal.Unchecked.id("product", "pen")).request().map_ok(|r| r.vars()) == Ok(Diff.vmap([(Text("_1"), Tag(10, Text("5.0"))), (Text("_2"), Tag(8, Array([Text("product"), Text("pen")])))]))
 # The app's own text with a parameter record.
 expect Surreal.Request.with_vars("SELECT * FROM order WHERE total > $least", { least: 2.5 }).map_ok(|r| (r.query(), r.vars(), r.to_script())) == Ok(("SELECT * FROM order WHERE total > $least", Diff.vmap([(Text("least"), Tag(10, Text("2.5")))]), "LET $least = 2.5dec;\nSELECT * FROM order WHERE total > $least"))
-expect Surreal.Request.with_vars("RETURN $auth", { auth: "x" }).map_ok(|r| r.query()) == Err(Unsupported("`$auth` is a protected variable in SurrealDB; name the parameter otherwise"))
+expect Surreal.Request.with_vars("RETURN $auth", { auth: "x" }).map_ok(|r| r.query()) == Err(SurrealErr(Unsupported("`$auth` is a protected variable in SurrealDB; name the parameter otherwise")))
 # A name that SurrealDB binds itself in a subquery, a closure or a write
 # is refused too: there it would not read the parameter.
-expect Surreal.Request.with_vars("RETURN $before", { before: 1 }).map_ok(|r| r.query()) == Err(Unsupported("`$before` is a name that SurrealDB binds itself in a subquery, a closure or a write, where it would not read the parameter; name the parameter otherwise"))
+expect Surreal.Request.with_vars("RETURN $before", { before: 1 }).map_ok(|r| r.query()) == Err(SurrealErr(Unsupported("`$before` is a name that SurrealDB binds itself in a subquery, a closure or a write, where it would not read the parameter; name the parameter otherwise")))
 expect Surreal.from(orders).filter_by(|p, o| o.total > p.value).select_value(|o| o.id).prepare({ value: 2 }).request().is_err()
 expect [Surreal.Request.with_vars("", { this: 1 }), Surreal.Request.with_vars("", { parent: 1 }), Surreal.Request.with_vars("", { after: 1 }), Surreal.Request.with_vars("", { input: 1 }), Surreal.Request.with_vars("", { event: 1 })].all(|r| r.is_err())
 
@@ -309,7 +309,7 @@ Locked : { session : Str }
 locked : Surreal.Selected(Locked, Order)
 locked = Surreal.from(orders).filter_by(|p, o| o.id == p.session).select(|r| r)
 
-expect locked.prepare({ session: "x" }).statement().map_ok(|st| st.surql) == Err(Unsupported("`$session` is a protected variable in SurrealDB; name the parameter otherwise"))
+expect locked.prepare({ session: "x" }).statement().map_ok(|st| st.surql) == Err(SurrealErr(Unsupported("`$session` is a protected variable in SurrealDB; name the parameter otherwise")))
 
 ## The request of a raw or a diff watch, or why it has none.
 live_text = |built| match built {
@@ -352,13 +352,13 @@ expect products.insert_new([{ title: "Pen", price: 1.5 }, { title: "O'Mug", pric
 expect purchased.create_new({ from: customers.link("ada"), to: products.link("01K8Z3"), quantity: 2.I64 }).statement().map_ok(|st| st.inlined) == Ok("RELATE customer:⟨ada⟩->purchased->product:⟨01K8Z3⟩ CONTENT { quantity: 2 } RETURN AFTER")
 expect purchased.insert_new([{ from: customers.link("ada"), to: products.link("pen"), quantity: 2.I64 }]).statement().map_ok(|st| st.inlined) == Ok("BEGIN;\nINSERT RELATION INTO purchased [{ in: customer:⟨ada⟩, quantity: 2, out: product:⟨pen⟩ }] RETURN AFTER;\nCOMMIT")
 expect orders.update(|o| o.total > 100, |o| { ..o, total: o.total * 0.9, payment: Cash }).to_surql() == Ok("UPDATE order SET payment = 'Cash', total = total * 0.9dec WHERE total > 100.0dec")
-expect orders.update(|o| o.total > 100, |o| o).to_surql() == Err(Unsupported("in the patch of `update`: this update changes no field"))
-expect orders.update(|o| o.total > 100, |o| { ..o, id: "x" }).to_surql() == Err(Unsupported("in the patch of `update`: an update cannot change `id`, the record key"))
+expect orders.update(|o| o.total > 100, |o| o).to_surql() == Err(SurrealErr(Unsupported("in the patch of `update`: this update changes no field")))
+expect orders.update(|o| o.total > 100, |o| { ..o, id: "x" }).to_surql() == Err(SurrealErr(Unsupported("in the patch of `update`: an update cannot change `id`, the record key")))
 expect orders.delete(|o| o.items.is_empty()).to_surql() == Ok("DELETE order WHERE items.len() = 0")
 expect customers.update(|c| c.name == "", |c| { ..c, name: Surreal.Rand.ulid() }).to_surql() == Ok("UPDATE customer SET name = rand::ulid() WHERE name = ''")
 expect orders.update(|o| o.total > 100, |o| { ..o, payment: Card({ last4: o.customer.id().key() }) }).to_surql() == Ok("UPDATE order SET payment = { kind: 'Card', last4: record::id(customer) } WHERE total > 100.0dec")
 expect customers.update(|c| c.name != "", |c| { ..c, tags: [c.name] }).to_surql() == Ok("UPDATE customer SET tags = [name] WHERE name != ''")
-expect customers.update(|c| c.name == Surreal.Rand.ulid(), |c| { ..c, name: "x" }).to_surql() == Err(Unsupported("in the condition of `update`: `Surreal.Rand.ulid` gives a new value on every call: use it in a default, a computed field or an update"))
+expect customers.update(|c| c.name == Surreal.Rand.ulid(), |c| { ..c, name: "x" }).to_surql() == Err(SurrealErr(Unsupported("in the condition of `update`: `Surreal.Rand.ulid` gives a new value on every call: use it in a default, a computed field or an update")))
 
 # An update of a record field with an optional field: `..c.address` is a
 # presence switch on `zip`, and the patch sets the one field it changes.
@@ -367,9 +367,9 @@ expect customers.update(|c| c.name == "Ada", |c| { ..c, address: { ..c.address, 
 # A patch of only the fields it sets.
 expect orders.set(|o| o.total > 100, |o| { total: o.total * 0.9, payment: Cash }).to_surql() == Ok("UPDATE order SET payment = 'Cash', total = total * 0.9dec WHERE total > 100.0dec")
 expect customers.set(|c| c.name == "Ada", |_| { tags: ["vip"] }).to_surql() == Ok("UPDATE customer SET tags = ['vip'] WHERE name = 'Ada'")
-expect customers.set(|c| c.name == "Ada", |_| { nmae: "typo" }).to_surql() == Err(BadSchema("the row has no field `nmae`, so a patch cannot set it; it has `address`, `id`, `name`, `tags`"))
-expect orders.set(|o| o.total > 100, |_| { id: "x" }).to_surql() == Err(Unsupported("in the patch of `set`: an update cannot change `id`, the record key"))
-expect daily.set(|d| d.readings > 0, |_| { high: 0 }).to_surql() == Err(Unsupported("`reading_daily` is a view, and a view is read-only"))
+expect customers.set(|c| c.name == "Ada", |_| { nmae: "typo" }).to_surql() == Err(SurrealErr(BadSchema("the row has no field `nmae`, so a patch cannot set it; it has `address`, `id`, `name`, `tags`")))
+expect orders.set(|o| o.total > 100, |_| { id: "x" }).to_surql() == Err(SurrealErr(Unsupported("in the patch of `set`: an update cannot change `id`, the record key")))
+expect daily.set(|d| d.readings > 0, |_| { high: 0 }).to_surql() == Err(SurrealErr(Unsupported("`reading_daily` is a view, and a view is read-only")))
 
 Rename : { key : Str, name : Str }
 
@@ -400,14 +400,14 @@ ada = customers.id("ada")
 expect customers.at(ada).select(|c| { name: c.name }).to_surql() == Ok("SELECT name AS name FROM customer:⟨ada⟩")
 expect customers.at(Surreal.Unchecked.id("customer", "x⟩; DELETE customer")).select(|c| { name: c.name }).to_surql() == Ok("SELECT name AS name FROM customer:⟨x\\u{27E9}; DELETE customer⟩")
 expect customers.at(ada).filter(|c| c.name != "").select_value(|c| c.name).to_surql() == Ok("SELECT VALUE name FROM customer:⟨ada⟩ WHERE name != ''")
-expect customers.at(Surreal.Unchecked.id("order", "ada")).select(|c| { name: c.name }).to_surql() == Err(Unsupported("the id `order:⟨ada⟩` is not of the table `customer`"))
-expect customers.at(ada).select_value(|c| c.name).live({}, []).request().map_ok(|r| r.to_script()) == Err(Unsupported("a live query reads a whole table, not the record of one key; filter on `v.id`"))
-expect Surreal.from(readings).select_value(|r| r.level).prepare_one({}).request().map_ok(|r| r.to_script()) == Err(Unsupported("`prepare_one` reads the row of one key, a query from `Table.at`; this query can return several rows: take `prepare`"))
+expect customers.at(Surreal.Unchecked.id("order", "ada")).select(|c| { name: c.name }).to_surql() == Err(SurrealErr(Unsupported("the id `order:⟨ada⟩` is not of the table `customer`")))
+expect customers.at(ada).select_value(|c| c.name).live({}, []).request().map_ok(|r| r.to_script()) == Err(SurrealErr(Unsupported("a live query reads a whole table, not the record of one key; filter on `v.id`")))
+expect Surreal.from(readings).select_value(|r| r.level).prepare_one({}).request().map_ok(|r| r.to_script()) == Err(SurrealErr(Unsupported("`prepare_one` reads the row of one key, a query from `Table.at`; this query can return several rows: take `prepare`")))
 expect customers.at(ada).select_value(|c| c.name).prepare_one({}).request().map_ok(|r| r.to_script()) == Ok("SELECT VALUE name FROM customer:⟨ada⟩;")
 
 # No parameter: `ready` is `prepare({})`. A `Query` has the whole rows, so
 # `prepare` and `live` need no `select(|r| r)`.
-request_text : Surreal.Prepared(out) -> Try(Str, Surreal.Error)
+request_text : Surreal.Prepared(out) -> Try(Str, [SurrealErr(Surreal.Error)])
 request_text = |prepared| prepared.request().map_ok(|r| r.to_script())
 
 expect request_text(Surreal.from(customers).select(|c| { name: c.name }).ready()) == Ok("SELECT name AS name FROM customer;")
@@ -417,7 +417,7 @@ expect request_text(customers.update_at(ada, |c| { ..c, name: "Ada L." }).ready(
 expect request_text(customers.delete_at(ada).ready()) == Ok("DELETE customer:⟨ada⟩ RETURN BEFORE;")
 expect request_text(Surreal.from(orders).totals(|rows| { n: rows.len() }).ready()) == Ok("SELECT count() AS n FROM order GROUP ALL;")
 expect request_text(customers.at(ada).select_value(|c| c.name).ready_one()) == Ok("SELECT VALUE name FROM customer:⟨ada⟩;")
-expect request_text(Surreal.from(readings).select_value(|r| r.level).ready_one()) == Err(Unsupported("`prepare_one` reads the row of one key, a query from `Table.at`; this query can return several rows: take `prepare`"))
+expect request_text(Surreal.from(readings).select_value(|r| r.level).ready_one()) == Err(SurrealErr(Unsupported("`prepare_one` reads the row of one key, a query from `Table.at`; this query can return several rows: take `prepare`")))
 
 # The whole rows of a `Query` are those of `select(|r| r)`.
 expect request_text(Surreal.from(orders).ready()) == request_text(Surreal.from(orders).select(|r| r).ready())
@@ -427,32 +427,32 @@ expect request_text(Surreal.from(orders).filter_by(|p, o| o.total > p.min_total)
 expect request_text(Surreal.from(orders).filter_by(|p, o| o.total > p.min_total).prepare({ min_total: 2 })) == Ok("LET $min_total = 2.0dec;\nSELECT customer, record::id(id) AS id, items, payment, total FROM order WHERE total > $min_total;")
 expect request_text(customers.at(ada).ready_one()) == request_text(customers.at(ada).select(|r| r).ready_one())
 expect request_text(customers.at(ada).prepare_one({})) == Ok("SELECT address, record::id(id) AS id, name, tags FROM customer:⟨ada⟩;")
-expect request_text(Surreal.from(orders).ready_one()) == Err(Unsupported("`prepare_one` reads the row of one key, a query from `Table.at`; this query can return several rows: take `prepare`"))
+expect request_text(Surreal.from(orders).ready_one()) == Err(SurrealErr(Unsupported("`prepare_one` reads the row of one key, a query from `Table.at`; this query can return several rows: take `prepare`")))
 expect request_of(Surreal.from(customers).filter(|c| c.name == "x").ready_live([])) == request_of(Surreal.from(customers).filter(|c| c.name == "x").select(|r| r).live({}, []))
 expect request_of(Surreal.from(customers).filter_by(|p, c| c.name == p.name).live({ name: "x" }, [])) == request_of(Surreal.from(customers).filter_by(|p, c| c.name == p.name).select(|r| r).live({ name: "x" }, []))
 expect request_of(Surreal.from(customers).ready_live([])) == Ok("LIVE SELECT VALUE { row: { address: address, id: record::id(id), name: name, tags: tags }, now: true } FROM customer;\nSELECT VALUE { ref: id, row: { address: address, id: record::id(id), name: name, tags: tags } } FROM customer;")
 expect customers.update_at(ada, |c| { ..c, name: "Ada L." }).to_surql() == Ok("UPDATE customer:⟨ada⟩ SET name = 'Ada L.'")
-expect customers.update_at(ada, |c| { ..c, id: "x" }).to_surql() == Err(Unsupported("in the patch of `update_at`: an update cannot change `id`, the record key"))
+expect customers.update_at(ada, |c| { ..c, id: "x" }).to_surql() == Err(SurrealErr(Unsupported("in the patch of `update_at`: an update cannot change `id`, the record key")))
 expect customers.update_at_by(ada, |p, c| { ..c, name: p.name }).prepare({ name: "Ada L." }).request().map_ok(|r| r.to_script()) == Ok("LET $name = 'Ada L.';\nUPDATE customer:⟨ada⟩ SET name = $name RETURN AFTER;")
 expect customers.set_at(ada, |_| { tags: ["vip"] }).to_surql() == Ok("UPDATE customer:⟨ada⟩ SET tags = ['vip']")
-expect customers.set_at(ada, |_| { nmae: "typo" }).to_surql() == Err(BadSchema("the row has no field `nmae`, so a patch cannot set it; it has `address`, `id`, `name`, `tags`"))
+expect customers.set_at(ada, |_| { nmae: "typo" }).to_surql() == Err(SurrealErr(BadSchema("the row has no field `nmae`, so a patch cannot set it; it has `address`, `id`, `name`, `tags`")))
 expect customers.set_at_by(ada, |p, _| { name: p.name }).prepare({ name: "Ada L." }).statement().map_ok(|st| st.inlined) == Ok("UPDATE customer:⟨ada⟩ SET name = 'Ada L.' RETURN AFTER")
 expect customers.delete_at(ada).to_surql() == Ok("DELETE customer:⟨ada⟩")
 expect purchased.delete_at(Surreal.Unchecked.id("purchased", "p1")).to_surql() == Ok("DELETE purchased:⟨p1⟩")
-expect daily.delete_at(Surreal.Unchecked.id("reading_daily", "x")).to_surql() == Err(Unsupported("`reading_daily` is a view, and a view is read-only"))
+expect daily.delete_at(Surreal.Unchecked.id("reading_daily", "x")).to_surql() == Err(SurrealErr(Unsupported("`reading_daily` is a view, and a view is read-only")))
 expect customers.replace({ id: "ada", name: "Ada", address: { city: "Rome" }, tags: [] }).statement().map_ok(|st| "${st.inlined};") == Ok("UPDATE customer:⟨ada⟩ CONTENT { address: { city: 'Rome' }, name: 'Ada', tags: [] } RETURN AFTER;")
 # `insert_or_update`: the patch reads the new row at `$input` and the stored row by its fields.
 expect products.insert_or_update([pen, mug], |new, old| { ..old, price: old.price + new.price, title: new.title }).statement().map_ok(|st| st.inlined) == Ok("BEGIN;\nINSERT INTO product [{ id: 'pen', price: 1.5dec, title: 'Pen' }, { id: 'mug', price: 4.0dec, title: 'O\\'Mug' }] ON DUPLICATE KEY UPDATE price = price + $input.price, title = $input.title RETURN AFTER;\nCOMMIT")
 expect products.insert_or_update([pen], |_, old| { ..old, price: old.price * 2 }).statement().map_ok(|st| st.inlined) == Ok("BEGIN;\nINSERT INTO product [{ id: 'pen', price: 1.5dec, title: 'Pen' }] ON DUPLICATE KEY UPDATE price = price * 2.0dec RETURN AFTER;\nCOMMIT")
-expect products.insert_or_update([pen], |_, old| { ..old, id: "x" }).statement().map_ok(|st| st.surql) == Err(Unsupported("in the patch of `insert_or_update`: an update cannot change `id`, the record key"))
-expect purchased.insert_or_update([edge1], |_, old| { ..old, quantity: 1 }).statement().map_ok(|st| st.surql) == Err(Unsupported("`insert_or_update` is not defined for the relation table `purchased`"))
-expect daily.insert_or_update([], |_, old| old).statement().map_ok(|st| st.surql) == Err(Unsupported("`reading_daily` is a view, and a view is read-only"))
+expect products.insert_or_update([pen], |_, old| { ..old, id: "x" }).statement().map_ok(|st| st.surql) == Err(SurrealErr(Unsupported("in the patch of `insert_or_update`: an update cannot change `id`, the record key")))
+expect purchased.insert_or_update([edge1], |_, old| { ..old, quantity: 1 }).statement().map_ok(|st| st.surql) == Err(SurrealErr(Unsupported("`insert_or_update` is not defined for the relation table `purchased`")))
+expect daily.insert_or_update([], |_, old| old).statement().map_ok(|st| st.surql) == Err(SurrealErr(Unsupported("`reading_daily` is a view, and a view is read-only")))
 # `merge_at`: a record of the app with only the fields to change.
 expect customers.merge_at(ada, { name: "Ada L.", address: { city: "Rome" } }).statement().map_ok(|st| st.inlined) == Ok("UPDATE customer:⟨ada⟩ MERGE { address: { city: 'Rome' }, name: 'Ada L.' } RETURN AFTER")
 expect customers.merge_at(ada, { tags: ["vip"] }).statement().map_ok(|st| "${st.inlined};") == Ok("UPDATE customer:⟨ada⟩ MERGE { tags: ['vip'] } RETURN AFTER;")
-expect customers.merge_at(ada, { id: "x" }).statement().map_ok(|st| st.surql) == Err(Unsupported("a merge cannot change `id`, the record key"))
-expect customers.merge_at(Surreal.Unchecked.id("order", "ada"), { name: "x" }).statement().map_ok(|st| st.surql) == Err(Unsupported("the id `order:⟨ada⟩` is of the table `order`, not of `customer`"))
-expect daily.merge_at(Surreal.Unchecked.id("reading_daily", "x"), { level: 1 }).statement().map_ok(|st| st.surql) == Err(Unsupported("`reading_daily` is a view, and a view is read-only"))
+expect customers.merge_at(ada, { id: "x" }).statement().map_ok(|st| st.surql) == Err(SurrealErr(Unsupported("a merge cannot change `id`, the record key")))
+expect customers.merge_at(Surreal.Unchecked.id("order", "ada"), { name: "x" }).statement().map_ok(|st| st.surql) == Err(SurrealErr(Unsupported("the id `order:⟨ada⟩` is of the table `order`, not of `customer`")))
+expect daily.merge_at(Surreal.Unchecked.id("reading_daily", "x"), { level: 1 }).statement().map_ok(|st| st.surql) == Err(SurrealErr(Unsupported("`reading_daily` is a view, and a view is read-only")))
 expect customers.upsert_merge_at(ada, { name: "Ada" }).statement().map_ok(|st| st.inlined) == Ok("UPSERT customer:⟨ada⟩ MERGE { name: 'Ada' } RETURN AFTER")
 ## A merge with a captured value in its condition: the captured value is
 ## `$_1`, and the record to merge is numbered after it.
@@ -473,9 +473,9 @@ expect customers.patch_ops_at(ada, [Replace(["name"], Cbor.Value.Text("Ada L."))
 expect customers.patch_ops_at(ada, []).statement().map_ok(|st| st.inlined) == Ok("UPDATE customer:⟨ada⟩ PATCH [] RETURN AFTER")
 # A `/` or a `~` in a key is escaped in the path (RFC 6901), as SurrealDB 4 reads it.
 expect customers.patch_ops_at(ada, [Replace(["notes", "a/b"], Cbor.Value.Int(1)), Remove(["notes", "c~d"]), Remove(["~1"])]).statement().map_ok(|st| st.inlined) == Ok("UPDATE customer:⟨ada⟩ PATCH [{ op: 'replace', path: '/notes/a~1b', value: 1 }, { op: 'remove', path: '/notes/c~0d' }, { op: 'remove', path: '/~01' }] RETURN AFTER")
-expect customers.patch_ops_at(ada, [Replace(["id"], Cbor.Value.Text("x"))]).statement().map_ok(|st| st.surql) == Err(Unsupported("a patch cannot change `id`, the record key (the op is at `/id`)"))
-expect customers.patch_ops_at(ada, [Replace([], Cbor.Value.Null)]).statement().map_ok(|st| st.surql) == Err(Unsupported("a patch of a delete: delete the row with `delete_at`"))
-expect customers.patch_ops_at(ada, [a_change]).statement().map_ok(|st| st.surql) == Err(Unsupported("a `change` op is a text diff, and the ORM reads it and does not write it; replay the field with a `replace`"))
+expect customers.patch_ops_at(ada, [Replace(["id"], Cbor.Value.Text("x"))]).statement().map_ok(|st| st.surql) == Err(SurrealErr(Unsupported("a patch cannot change `id`, the record key (the op is at `/id`)")))
+expect customers.patch_ops_at(ada, [Replace([], Cbor.Value.Null)]).statement().map_ok(|st| st.surql) == Err(SurrealErr(Unsupported("a patch of a delete: delete the row with `delete_at`")))
+expect customers.patch_ops_at(ada, [a_change]).statement().map_ok(|st| st.surql) == Err(SurrealErr(Unsupported("a `change` op is a text diff, and the ORM reads it and does not write it; replay the field with a `replace`")))
 
 Raise : { by : Dec, floor : Dec }
 
@@ -536,7 +536,7 @@ expect readings.upsert(morning).statement().map_ok(|st| st.inlined) == Ok("UPSER
 # A range of keys of one series.
 expect Surreal.from(readings).between(pen_id, moment("2026-03-01T00:00:00Z"), moment("2026-03-02T00:00:00Z")).select(|r| { at: r.id.time(), level: r.level }).to_surql() == Ok("SELECT record::id(id)[1] AS at, level AS level FROM reading:[product:⟨pen⟩, d'2026-03-01T00:00:00Z']..[product:⟨pen⟩, d'2026-03-02T00:00:00Z']")
 expect Surreal.from(readings).between(pen_id, moment("2026-03-01T00:00:00Z"), moment("2026-03-02T00:00:00Z")).filter(|r| r.level > 2).select(|r| r).to_surql() == Ok("SELECT record::id(id) AS id, level FROM reading:[product:⟨pen⟩, d'2026-03-01T00:00:00Z']..[product:⟨pen⟩, d'2026-03-02T00:00:00Z'] WHERE level > 2")
-expect Surreal.from(readings).between(pen_id, moment("2026-03-01T00:00:00Z"), moment("2026-03-02T00:00:00Z")).between(pen_id, moment("2026-03-01T00:00:00Z"), moment("2026-03-02T00:00:00Z")).select(|r| r).to_surql() == Err(Unsupported("a query takes one `between`"))
+expect Surreal.from(readings).between(pen_id, moment("2026-03-01T00:00:00Z"), moment("2026-03-02T00:00:00Z")).between(pen_id, moment("2026-03-01T00:00:00Z"), moment("2026-03-02T00:00:00Z")).select(|r| r).to_surql() == Err(SurrealErr(Unsupported("a query takes one `between`")))
 expect Surreal.from(readings).filter_by(|p, r| r.id.time() < p.cutoff).select_value(|r| r.id.series()).prepare({ cutoff: moment("2026-03-02T00:00:00Z") }).statement().map_ok(|st| st.inlined) == Ok("SELECT VALUE record::id(id)[0] FROM reading WHERE record::id(id)[1] < d'2026-03-02T00:00:00Z'")
 expect readings.delete_by(|p, r| r.id.time() < p.cutoff).to_surql() == Ok("DELETE reading WHERE record::id(id)[1] < $cutoff")
 
@@ -554,16 +554,16 @@ day_line = |k, rows| { product: k.product, day: k.day, readings: rows.len().to_i
 
 expect Surreal.from(readings).group_by(day_of).aggregate(day_line).to_surql() == Ok("SELECT time::floor(record::id(id)[1], 1d) AS day, count(level > 5) AS high, record::id(id)[0] AS product, count() AS readings FROM reading GROUP BY day, product")
 # A part that no column projects is refused: SurrealDB says "Missing group idiom" (verified).
-expect Surreal.from(readings).group_by(day_of).aggregate(|k, rows| { day: k.day, n: rows.len().to_i64_wrap() }).to_surql() == Err(Unsupported("the group key part `record::id(id)[0]` is not a column of the result: SurrealDB groups by a selected column only (\"Missing group idiom\"). Return the key, or its part, from the function of `aggregate`"))
+expect Surreal.from(readings).group_by(day_of).aggregate(|k, rows| { day: k.day, n: rows.len().to_i64_wrap() }).to_surql() == Err(SurrealErr(Unsupported("the group key part `record::id(id)[0]` is not a column of the result: SurrealDB groups by a selected column only (\"Missing group idiom\"). Return the key, or its part, from the function of `aggregate`")))
 
 # A view: its query is in the schema, and a write to it is refused.
 daily : Surreal.Table(DayLine)
 daily = Surreal.view("reading_daily")
 
-expect daily.insert([]).statement().map_ok(|st| st.surql) == Err(Unsupported("`reading_daily` is a view, and a view is read-only"))
-expect daily.create({ product: pen_id, day: moment("2026-03-01T00:00:00Z"), readings: 1, high: 0 }).statement().map_ok(|st| st.surql) == Err(Unsupported("`reading_daily` is a view, and a view is read-only"))
-expect daily.delete(|d| d.readings > 0).to_surql() == Err(Unsupported("`reading_daily` is a view, and a view is read-only"))
-expect daily.update(|d| d.readings > 0, |d| { ..d, high: 0 }).to_surql() == Err(Unsupported("`reading_daily` is a view, and a view is read-only"))
+expect daily.insert([]).statement().map_ok(|st| st.surql) == Err(SurrealErr(Unsupported("`reading_daily` is a view, and a view is read-only")))
+expect daily.create({ product: pen_id, day: moment("2026-03-01T00:00:00Z"), readings: 1, high: 0 }).statement().map_ok(|st| st.surql) == Err(SurrealErr(Unsupported("`reading_daily` is a view, and a view is read-only")))
+expect daily.delete(|d| d.readings > 0).to_surql() == Err(SurrealErr(Unsupported("`reading_daily` is a view, and a view is read-only")))
+expect daily.update(|d| d.readings > 0, |d| { ..d, high: 0 }).to_surql() == Err(SurrealErr(Unsupported("`reading_daily` is a view, and a view is read-only")))
 expect Surreal.from(daily).filter(|d| d.high > 0).select(|d| { day: d.day, high: d.high }).to_surql() == Ok("SELECT day AS day, high AS high FROM reading_daily WHERE high > 0")
 
 # ------------------------------------------------------ geometry
@@ -588,7 +588,7 @@ shop_tables : List(Surreal.Defined)
 shop_tables = [customers.define().done(), products.define().done(), orders.define().done()]
 
 ## The request of a watch: the `LET`s, the `LIVE`s, then the snapshot.
-request_of : Surreal.Watch(out) -> Try(Str, Surreal.Error)
+request_of : Surreal.Watch(out) -> Try(Str, [SurrealErr(Surreal.Error)])
 request_of = |watch| watch.request().map_ok(|r| r.to_script())
 
 high : I64 -> Bool
@@ -611,7 +611,7 @@ expect request_of(Surreal.from(readings).filter(|r| r.level > 5).filter(|r| r.le
 expect request_of(Surreal.from(readings).select(reading_line).live({}, [])) == Ok("LIVE SELECT VALUE { row: { level: level, product: record::id(id)[0] }, now: true } FROM reading;\nSELECT VALUE { ref: id, row: { level: level, product: record::id(id)[0] } } FROM reading;")
 # A parameter is a `LET` before the statements, fixed when the query starts.
 expect request_of(Surreal.from(readings).filter_by(|p, r| r.level > p.least).select(reading_line).live({ least: 4 }, [])) == Ok("LET $least = 4;\nLIVE SELECT VALUE { row: { level: level, product: record::id(id)[0] }, now: $least < level } FROM reading WHERE ($least < level) OR ($before IS NOT NONE AND ($least < $before.level));\nSELECT VALUE { ref: id, row: { level: level, product: record::id(id)[0] } } FROM reading WHERE $least < level;")
-expect request_of(Surreal.from(readings).filter_by(|p, r| r.level > p.session).select(reading_line).live({ session: 4 }, [])) == Err(Unsupported("`$session` is a protected variable in SurrealDB; name the parameter otherwise"))
+expect request_of(Surreal.from(readings).filter_by(|p, r| r.level > p.session).select(reading_line).live({ session: 4 }, [])) == Err(SurrealErr(Unsupported("`$session` is a protected variable in SurrealDB; name the parameter otherwise")))
 # A filter of a projection reads the source row through it, on `$before` too: one `SELECT`.
 # A link that a clause reads adds a `LIVE` on its table: a write to a
 # customer reaches the orders that link to it, one notice for each. The
@@ -621,7 +621,7 @@ expect request_of(Surreal.from(readings).filter_by(|p, r| r.level > p.session).s
 expect request_of(Surreal.from(orders).select(order_line).filter(|r| r.who == "Ada").live({}, shop_tables)) == Ok("LIVE SELECT VALUE { row: { total: total, who: customer.name }, now: customer.name = 'Ada' } FROM order WHERE (customer.name = 'Ada') OR ($before IS NOT NONE AND ($before.customer.name = 'Ada'));\nLIVE SELECT VALUE (SELECT VALUE { ref: id, row: { total: total, who: customer.name }, now: customer.name = 'Ada' } FROM order WHERE customer = $parent.id) FROM customer WHERE $before IS NONE OR $after IS NONE OR $before.name != $after.name;\nSELECT VALUE { ref: id, row: { total: total, who: customer.name } } FROM order WHERE customer.name = 'Ada';")
 expect Surreal.from(orders).select(order_line).live({}, shop_tables).block("-- live: orders", ["-- roc: []"], []) == Ok("-- live: orders\n-- roles: node, read\n-- roc: []\nLIVE SELECT VALUE { row: { total: total, who: customer.name }, now: true } FROM order;\nLIVE SELECT VALUE (SELECT VALUE { ref: id, row: { total: total, who: customer.name }, now: true } FROM order WHERE customer = $parent.id) FROM customer WHERE $before IS NONE OR $after IS NONE OR $before.name != $after.name;\nSELECT VALUE { ref: id, row: { total: total, who: customer.name } } FROM order;")
 # A link finds its table in the definitions that `live` takes, as in the schema.
-expect request_of(Surreal.from(orders).select(order_line).live({}, [])) == Err(BadSchema("a live query watches the table of each link of its row, and the tables it takes do not name the one at `customer`: no table holds the row type `{ address : { city : Str, zip : Str }, id : Str, name : Str, tags : List(Str) }`; list its table in the schema"))
+expect request_of(Surreal.from(orders).select(order_line).live({}, [])) == Err(SurrealErr(BadSchema("a live query watches the table of each link of its row, and the tables it takes do not name the one at `customer`: no table holds the row type `{ address : { city : Str, zip : Str }, id : Str, name : Str, tags : List(Str) }`; list its table in the schema")))
 # The links that the clauses read decide, not the row type: a filter that
 # reads the products of the items watches `product` and not `customer`.
 expect request_of(Surreal.from(orders).filter(|o| o.items.any(|i| i.product.get().title == "pen")).select_value(|o| o.total).live({}, shop_tables)) == Ok("LIVE SELECT VALUE { row: total, now: items.any(|$v1| $v1.product.title = 'pen') } FROM order WHERE items.any(|$v1| $v1.product.title = 'pen') OR ($before IS NOT NONE AND $before.items.any(|$v1| $v1.product.title = 'pen'));\nLIVE SELECT VALUE (SELECT VALUE { ref: id, row: total, now: items.any(|$v1| $v1.product.title = 'pen') } FROM order WHERE $parent.id IN items[*].product) FROM product WHERE $before IS NONE OR $after IS NONE OR $before.title != $after.title;\nSELECT VALUE { ref: id, row: total } FROM order WHERE items.any(|$v1| $v1.product.title = 'pen');")
@@ -650,19 +650,19 @@ expect request_of(Surreal.from(customers).outgoing(purchased).select(|(c, bought
 expect request_of(Surreal.from(daily).select(|d| { day: d.day, high: d.high }).live({}, [])) == Ok("LIVE SELECT VALUE { row: { day: day, high: high }, now: true } FROM reading_daily;\nSELECT VALUE { ref: id, row: { day: day, high: high } } FROM reading_daily;")
 
 # What SurrealDB refuses in a live query is refused when the watch is made.
-expect request_of(Surreal.from(readings).group_by(day_of).aggregate(day_line).live({}, [])) == Err(Unsupported("a live query has no GROUP BY: SurrealDB refuses it. Define the group as a view with `Surreal.view` and watch the view"))
-expect request_of(Surreal.from(readings).select(reading_line).order_by(|r| r.level, Desc).live({}, [])) == Err(Unsupported("SurrealDB refuses ORDER BY, LIMIT and START in a live query; order the rows of a `View`"))
+expect request_of(Surreal.from(readings).group_by(day_of).aggregate(day_line).live({}, [])) == Err(SurrealErr(Unsupported("a live query has no GROUP BY: SurrealDB refuses it. Define the group as a view with `Surreal.view` and watch the view")))
+expect request_of(Surreal.from(readings).select(reading_line).order_by(|r| r.level, Desc).live({}, [])) == Err(SurrealErr(Unsupported("SurrealDB refuses ORDER BY, LIMIT and START in a live query; order the rows of a `View`")))
 # `limit` and `start` give a `Limited` and a `Started`, which have no `live`: a type error.
-expect request_of(Surreal.from(readings).between(pen_id, moment("2026-03-01T00:00:00Z"), moment("2026-03-02T00:00:00Z")).select(reading_line).live({}, [])) == Err(Unsupported("a live query reads a whole table, not a range of keys; filter on `v.id.time()`"))
+expect request_of(Surreal.from(readings).between(pen_id, moment("2026-03-01T00:00:00Z"), moment("2026-03-02T00:00:00Z")).select(reading_line).live({}, [])) == Err(SurrealErr(Unsupported("a live query reads a whole table, not a range of keys; filter on `v.id.time()`")))
 # A filter after a group, an order with a limit, or a start reads a subquery.
-subquery_refusal : Surreal.Error
-subquery_refusal = Unsupported("a live query is one `SELECT`, and this query reads a subquery (`FROM (SELECT ..)`), which SurrealDB refuses in a `LIVE SELECT`; filter before `group_by`, `order_by`, `limit` and `start`, or watch a view (`Surreal.view`)")
+subquery_refusal : [SurrealErr(Surreal.Error)]
+subquery_refusal = SurrealErr(Unsupported("a live query is one `SELECT`, and this query reads a subquery (`FROM (SELECT ..)`), which SurrealDB refuses in a `LIVE SELECT`; filter before `group_by`, `order_by`, `limit` and `start`, or watch a view (`Surreal.view`)"))
 
 expect request_of(Surreal.from(readings).group_by(day_of).aggregate(day_line).filter(|d| d.high > 0).live({}, [])) == Err(subquery_refusal)
 expect request_of(Surreal.from(readings).select(reading_line).limit(3).filter(|r| r.level > 1).live({}, [])) == Err(subquery_refusal)
 # `SELECT *` has no row type, so it has no live form, also with `FETCH`.
-expect request_of(Surreal.Unchecked.select_star(Surreal.from(orders)).live({}, [])) == Err(Unsupported("a live query sends typed rows, and `Unchecked.select_star` has no row type; select the fields with `select`"))
-expect request_of(Surreal.Unchecked.fetch(Surreal.Unchecked.select_star(Surreal.from(orders)), "customer").live({}, [])) == Err(Unsupported("a live query sends typed rows, and `Unchecked.select_star` has no row type; select the fields with `select`"))
+expect request_of(Surreal.Unchecked.select_star(Surreal.from(orders)).live({}, [])) == Err(SurrealErr(Unsupported("a live query sends typed rows, and `Unchecked.select_star` has no row type; select the fields with `select`")))
+expect request_of(Surreal.Unchecked.fetch(Surreal.Unchecked.select_star(Surreal.from(orders)), "customer").live({}, [])) == Err(SurrealErr(Unsupported("a live query sends typed rows, and `Unchecked.select_star` has no row type; select the fields with `select`")))
 
 # A `-- live:` block for `check.py`: the roles of the `LIVE`s, the directives, the request, then each write.
 expect Surreal.from(readings).filter(|r| r.level > 5).select_value(|r| r.level).live({}, []).block("-- live: high", ["-- roc: [[]]"], readings.edit(Delete(morning)).statement().map_ok(|st| [st]) ?? []) == Ok("-- live: high\n-- roles: node\n-- roc: [[]]\nLIVE SELECT VALUE { row: level, now: level > 5 } FROM reading WHERE (level > 5) OR ($before IS NOT NONE AND ($before.level > 5));\nSELECT VALUE { ref: id, row: level } FROM reading WHERE level > 5;\n-- write\nLET $_1 = reading:[product:⟨pen⟩, d'2026-03-01T08:00:00Z'];\nDELETE $_1 RETURN BEFORE;")
@@ -670,25 +670,25 @@ expect Surreal.from(readings).filter(|r| r.level > 5).select_value(|r| r.level).
 # The raw events: the projection is the payload, and there is no `$before`.
 expect live_text(Surreal.from(readings).filter(|r| high_fn.call1(r.level)).select(reading_line).live_raw({})) == Ok("LIVE SELECT VALUE { level: level, product: record::id(id)[0] } FROM reading WHERE fn::high(level);")
 expect live_text(Surreal.from(products).incoming(purchased).select(|(p, buys)| { title: p.title, buyers: buys.len().to_i64_wrap() }).live_raw({})) == Ok("LIVE SELECT VALUE { buyers: <-purchased.len(), title: title } FROM product;")
-expect live_text(Surreal.from(readings).select(reading_line).order_by(|r| r.level, Desc).live_raw({})) == Err(Unsupported("SurrealDB refuses ORDER BY, LIMIT and START in a live query; order the rows of a `View`"))
+expect live_text(Surreal.from(readings).select(reading_line).order_by(|r| r.level, Desc).live_raw({})) == Err(SurrealErr(Unsupported("SurrealDB refuses ORDER BY, LIMIT and START in a live query; order the rows of a `View`")))
 
 # Patches of the stored rows: no projection, no edges.
 expect live_text(Surreal.from(readings).live_diff({})) == Ok("LIVE SELECT DIFF FROM reading;")
 expect live_text(Surreal.from(readings).filter_by(|p, r| r.level > p.least).live_diff({ least: 4 })) == Ok("LET $least = 4;\nLIVE SELECT DIFF FROM reading WHERE $least < level;")
-expect live_text(Surreal.from(products).incoming(purchased).live_diff({})) == Err(Unsupported("a DIFF live query has no edges: its patches are of the stored row; watch the edges with `live`"))
-expect live_text(Surreal.from(orders).select(order_line).query().live_diff({})) == Err(Unsupported("`live_diff` sends patches of the stored row, so it reads a table: take it on `Surreal.from(table)` with filters only"))
-expect live_text(Surreal.from(readings).between(pen_id, moment("2026-03-01T00:00:00Z"), moment("2026-03-02T00:00:00Z")).live_diff({})) == Err(Unsupported("a live query reads a whole table, not a range of keys; filter on `v.id.time()`"))
+expect live_text(Surreal.from(products).incoming(purchased).live_diff({})) == Err(SurrealErr(Unsupported("a DIFF live query has no edges: its patches are of the stored row; watch the edges with `live`")))
+expect live_text(Surreal.from(orders).select(order_line).query().live_diff({})) == Err(SurrealErr(Unsupported("`live_diff` sends patches of the stored row, so it reads a table: take it on `Surreal.from(table)` with filters only")))
+expect live_text(Surreal.from(readings).between(pen_id, moment("2026-03-01T00:00:00Z"), moment("2026-03-02T00:00:00Z")).live_diff({})) == Err(SurrealErr(Unsupported("a live query reads a whole table, not a range of keys; filter on `v.id.time()`")))
 
 # The writes of the Mirror: one statement for each kind of `Edit`.
 expect readings.edit(Create(morning)).statement().map_ok(|st| st.inlined) == Ok("CREATE reading:[product:⟨pen⟩, d'2026-03-01T08:00:00Z'] CONTENT { level: 3 } RETURN AFTER")
 expect readings.edit(Replace(morning, { ..morning, level: 4 })).statement().map_ok(|st| st.inlined) == Ok("UPDATE reading:[product:⟨pen⟩, d'2026-03-01T08:00:00Z'] CONTENT { level: 4 } RETURN AFTER")
 expect readings.edit(Delete(morning)).statement().map_ok(|st| st.inlined) == Ok("DELETE reading:[product:⟨pen⟩, d'2026-03-01T08:00:00Z'] RETURN BEFORE")
 expect purchased.edit(Create({ id: "p1", from: customers.link("ada"), to: products.link("pen"), quantity: 2 })).statement().map_ok(|st| st.inlined) == Ok("RELATE customer:⟨ada⟩->purchased:⟨p1⟩->product:⟨pen⟩ CONTENT { quantity: 2 } RETURN AFTER")
-expect daily.edit(Delete({ product: pen_id, day: moment("2026-03-01T00:00:00Z"), readings: 1, high: 0 })).statement().map_ok(|st| st.surql) == Err(Unsupported("`reading_daily` is a view, and a view is read-only"))
+expect daily.edit(Delete({ product: pen_id, day: moment("2026-03-01T00:00:00Z"), readings: 1, high: 0 })).statement().map_ok(|st| st.surql) == Err(SurrealErr(Unsupported("`reading_daily` is a view, and a view is read-only")))
 # The record of a row, and of a row of a view: its group key in name order.
 expect readings.ref(morning).map_ok(|r| r.to_str()) == Ok("reading:[product:⟨pen⟩, d'2026-03-01T08:00:00Z']")
 expect daily.group_ref({ product: pen_id, day: moment("2026-03-01T00:00:00Z") }).map_ok(|r| r.to_str()) == Ok("reading_daily:[d'2026-03-01T00:00:00Z', product:⟨pen⟩]")
-expect readings.group_ref({ product: pen_id }).map_ok(|r| r.to_str()) == Err(Unsupported("`reading` is not a view, so its rows have no group key"))
+expect readings.group_ref({ product: pen_id }).map_ok(|r| r.to_str()) == Err(SurrealErr(Unsupported("`reading` is not a view, so its rows have no group key")))
 
 # ------------------------------------------------ the rows of a table in a clause
 
@@ -729,7 +729,7 @@ expect Surreal.from(customers).select(|c| { n: c.tags.map(|_| orders.rows().coun
 expect Surreal.schema([customers.define().done(), products.define().done(), orders.define().done(), city_orders.define_as(Surreal.from(customers).group_by(|c| c.address.city), |city, rows| { city, n: rows.map(|c| orders.rows().count_if(|o| o.customer.id() == customers.id(c.id)).to_f64()).sum() }).done()]).map_ok(|text| text.contains("AS SELECT address.city AS city, math::sum(<float>id.chain(|$v2_0| (SELECT VALUE id FROM order WHERE customer = $v2_0)).len()) AS n FROM customer GROUP BY city;")) == Ok(Bool.True)
 # A wrapped value (`record::id(id)`) and the key of a time series keep
 # `chain` too: see the first expects of this section.
-expect Surreal.from(customers).select(|_| { first: orders.rows().first() }).to_surql() == Err(Unsupported("in `select`: the rows of a table take `keep_if`, `map`, `any`, `all` and `len`"))
+expect Surreal.from(customers).select(|_| { first: orders.rows().first() }).to_surql() == Err(SurrealErr(Unsupported("in `select`: the rows of a table take `keep_if`, `map`, `any`, `all` and `len`")))
 # The id of a row of a table, by its key.
 expect Surreal.from(orders).filter(|o| o.items.any(|i| i.product.id() == products.id("pen"))).select_value(|o| o.id).to_surql() == Ok("SELECT VALUE record::id(id) FROM order WHERE product:⟨pen⟩ IN items[*].product")
 expect Surreal.from(orders).filter(|o| o.customer.id() == customers.id(o.id)).select_value(|o| o.id).to_surql() == Ok("SELECT VALUE record::id(id) FROM order WHERE customer = type::record('customer', record::id(id))")
@@ -754,7 +754,7 @@ expect Surreal.from(purchased).filter(|e| e.from.id() == ada_id).select_value(|e
 expect Surreal.from(customers).outgoing(purchased).select(|(_, bought)| { ends: bought.map(|e| e.to.id) }).to_surql() == Surreal.from(customers).outgoing(purchased).select(|(_, bought)| { ends: bought.map(|e| e.to.id()) }).to_surql()
 expect request_of(Surreal.from(orders).filter(|o| o.customer.id == ada_id).select(|o| { who: o.customer.id }).live({}, [])) == request_of(Surreal.from(orders).filter(|o| o.customer.id() == ada_id).select(|o| { who: o.customer.id() }).live({}, []))
 # The field `fetched` is the row that the program holds, so a clause refuses it.
-expect Surreal.from(orders).filter(|o| o.customer.fetched == NotFetched).select_value(|o| o.id).to_surql() == Err(Unsupported("in `filter`: `fetched` is the row that the program holds, and the database has no such field; read a field of the row with `link.get().field`, or use `link.id`"))
+expect Surreal.from(orders).filter(|o| o.customer.fetched == NotFetched).select_value(|o| o.id).to_surql() == Err(SurrealErr(Unsupported("in `filter`: `fetched` is the row that the program holds, and the database has no such field; read a field of the row with `link.get().field`, or use `link.id`")))
 # A captured id and a captured list of ids, read with the field form.
 orders_of : Surreal.Id(Customer) -> Surreal.Prepared(List(Order))
 orders_of = |who| Surreal.from(orders).filter(|o| o.customer.id == who).ready()
@@ -914,7 +914,7 @@ loop_tables : List(Surreal.Defined)
 loop_tables = club_tables.append(patron_loops.define_read())
 
 expect Surreal.from(patron_loops).select_value(|m| m.?sponsor.map_ok(|s| s.?sponsor.map_ok(|t| t.name) ?? "-") ?? "-").to_surql() == Ok("SELECT VALUE (IF sponsor IS NONE THEN NONE ELSE sponsor.sponsor.name ?? '-' END) ?? '-' FROM patron")
-expect Surreal.from(patron_loops).select(|m| m).to_surql() == Err(Unsupported("in `select`: a whole read row that holds a `Linked` of itself has no finite fetch plan: each `Linked` of it fetches the row again, with no last hop; select its fields, or make the link a `Linked` of the stored row (`Linked(Owner)` for a stored `Owner`), whose own links are `Link`"))
+expect Surreal.from(patron_loops).select(|m| m).to_surql() == Err(SurrealErr(Unsupported("in `select`: a whole read row that holds a `Linked` of itself has no finite fetch plan: each `Linked` of it fetches the row again, with no last hop; select its fields, or make the link a `Linked` of the stored row (`Linked(Owner)` for a stored `Owner`), whose own links are `Link`")))
 expect Surreal.from(patron_loops).select(|m| { name: m.name, by: m.?sponsor.map_ok(|s| s.name) ?? "-" }).to_surql() == Ok("SELECT sponsor.name ?? '-' AS by, name AS name FROM patron")
 expect request_of(Surreal.from(patron_loops).select_value(|m| m.?sponsor.map_ok(|s| s.?sponsor.map_ok(|t| t.name) ?? "-") ?? "-").live({}, loop_tables)) == Ok("LIVE SELECT VALUE { row: (IF sponsor IS NONE THEN NONE ELSE sponsor.sponsor.name ?? '-' END) ?? '-', now: true } FROM patron;\nLIVE SELECT VALUE (SELECT VALUE { ref: id, row: (IF sponsor IS NONE THEN NONE ELSE sponsor.sponsor.name ?? '-' END) ?? '-', now: true } FROM patron WHERE sponsor = $parent.id OR sponsor.sponsor = $parent.id) FROM patron WHERE $before IS NONE OR $after IS NONE OR $before.sponsor != $after.sponsor OR $before.name != $after.name;\nSELECT VALUE { ref: id, row: (IF sponsor IS NONE THEN NONE ELSE sponsor.sponsor.name ?? '-' END) ?? '-' } FROM patron;")
 # A `Linked` of a read row that holds a `Linked` of itself finds its table
@@ -922,10 +922,10 @@ expect request_of(Surreal.from(patron_loops).select_value(|m| m.?sponsor.map_ok(
 # through it, the whole row is refused, and a live query watches `holder`,
 # and `holder.sponsor` when a clause reads it.
 expect Surreal.from(card_loops).select(|c| { who: c.holder.name, by: c.holder.?sponsor.map_ok(|s| s.name) ?? "-" }).to_surql() == Ok("SELECT holder.sponsor.name ?? '-' AS by, holder.name AS who FROM card")
-expect Surreal.from(card_loops).select(|c| c).to_surql() == Err(Unsupported("in `select`: a whole read row that holds a `Linked` of itself has no finite fetch plan: each `Linked` of it fetches the row again, with no last hop; select its fields, or make the link a `Linked` of the stored row (`Linked(Owner)` for a stored `Owner`), whose own links are `Link`"))
+expect Surreal.from(card_loops).select(|c| c).to_surql() == Err(SurrealErr(Unsupported("in `select`: a whole read row that holds a `Linked` of itself has no finite fetch plan: each `Linked` of it fetches the row again, with no last hop; select its fields, or make the link a `Linked` of the stored row (`Linked(Owner)` for a stored `Owner`), whose own links are `Link`")))
 expect request_of(Surreal.from(card_loops).select(|c| { who: c.holder.name }).live({}, loop_tables)) == Ok("LIVE SELECT VALUE { row: { who: holder.name }, now: true } FROM card;\nLIVE SELECT VALUE (SELECT VALUE { ref: id, row: { who: holder.name }, now: true } FROM card WHERE holder = $parent.id) FROM patron WHERE $before IS NONE OR $after IS NONE OR $before.name != $after.name;\nSELECT VALUE { ref: id, row: { who: holder.name } } FROM card;")
 expect request_of(Surreal.from(card_loops).select(|c| { by: c.holder.?sponsor.map_ok(|s| s.name) ?? "-" }).live({}, loop_tables)) == Ok("LIVE SELECT VALUE { row: { by: holder.sponsor.name ?? '-' }, now: true } FROM card;\nLIVE SELECT VALUE (SELECT VALUE { ref: id, row: { by: holder.sponsor.name ?? '-' }, now: true } FROM card WHERE holder = $parent.id OR holder.sponsor = $parent.id) FROM patron WHERE $before IS NONE OR $after IS NONE OR $before.sponsor != $after.sponsor OR $before.name != $after.name;\nSELECT VALUE { ref: id, row: { by: holder.sponsor.name ?? '-' } } FROM card;")
-expect request_of(Surreal.from(card_loops).select(|c| { who: c.holder.name }).live({}, club_tables)) == Err(BadSchema("a live query watches the table of each link of its row, and the tables it takes do not name the one at `holder`: no table holds the row type `PatronLoop`; list its table in the schema"))
+expect request_of(Surreal.from(card_loops).select(|c| { who: c.holder.name }).live({}, club_tables)) == Err(SurrealErr(BadSchema("a live query watches the table of each link of its row, and the tables it takes do not name the one at `holder`: no table holds the row type `PatronLoop`; list its table in the schema")))
 
 # ------------------------------------------------- the session's record user
 
@@ -973,8 +973,8 @@ expect
 	== Ok("SELECT search::offsets(1)['0'].map(|$o| { end: $o.e, start: $o.s }) AS at, record::id(id) AS id, search::highlight('[', ']', 1) AS marked, search::score(1) AS score FROM review WHERE (product = product:⟨pen⟩) AND (text @1@ 'sturdy') ORDER BY score DESC LIMIT 3")
 
 # A search reads the rows of the table of its index.
-expect Surreal.from(old_reviews).search(review_text, "sturdy").select_value(|(r, _)| r.id).to_surql() == Err(Unsupported("the index is of the table `review`, and this query reads `old_review`"))
-expect Surreal.from(reviews).select(|r| { id: r.id, text: r.text, product: r.product, vec: r.vec }).query().search(review_text, "sturdy").select_value(|(r, _)| r.id).to_surql() == Err(Unsupported("a search reads the rows of the table of its index, and this query reads the rows of a subquery"))
+expect Surreal.from(old_reviews).search(review_text, "sturdy").select_value(|(r, _)| r.id).to_surql() == Err(SurrealErr(Unsupported("the index is of the table `review`, and this query reads `old_review`")))
+expect Surreal.from(reviews).select(|r| { id: r.id, text: r.text, product: r.product, vec: r.vec }).query().search(review_text, "sturdy").select_value(|(r, _)| r.id).to_surql() == Err(SurrealErr(Unsupported("a search reads the rows of the table of its index, and this query reads the rows of a subquery")))
 
 # `nearest`: `<|k,ef|>` through the HNSW graph, `<|k,DISTANCE|>` over every
 # row, with the distance of the index, and the distance of each row.
@@ -982,11 +982,11 @@ expect Surreal.from(reviews).nearest(review_vectors, [1.5, -2], Approx({ k: 4, e
 expect Surreal.from(reviews).filter(|r| r.text != "").nearest(review_vectors, [1, 0], Exact(2)).select_value(|(r, _)| r.id).to_surql() == Ok("SELECT VALUE record::id(id) FROM review WHERE (text != '') AND (vec <|2,EUCLIDEAN|> [1f, 0f])")
 
 # A probe of another dimension than the index's is refused.
-expect Surreal.from(reviews).nearest(review_vectors, [1, 0, 0], Exact(2)).select_value(|(r, _)| r.id).to_surql() == Err(Unsupported("the probe of `nearest` has 3 numbers, and the vector index of `review.vec` has the dimension 2"))
+expect Surreal.from(reviews).nearest(review_vectors, [1, 0, 0], Exact(2)).select_value(|(r, _)| r.id).to_surql() == Err(SurrealErr(Unsupported("the probe of `nearest` has 3 numbers, and the vector index of `review.vec` has the dimension 2")))
 
 # A live query has no search.
-expect Surreal.from(reviews).search(review_text, "sturdy").select_value(|(r, _)| r.id).live({}, []).request().map_ok(|r| r.to_script()) == Err(Unsupported("a live query has no full-text or vector search: a search reads its index, and a notice is of one written row; watch the rows with a `filter`, and search them when a notice comes"))
-expect Surreal.from(reviews).nearest(review_vectors, [1, 0], Exact(2)).select_value(|(r, _)| r.id).live({}, []).request().map_ok(|r| r.to_script()) == Err(Unsupported("a live query has no full-text or vector search: a search reads its index, and a notice is of one written row; watch the rows with a `filter`, and search them when a notice comes"))
+expect Surreal.from(reviews).search(review_text, "sturdy").select_value(|(r, _)| r.id).live({}, []).request().map_ok(|r| r.to_script()) == Err(SurrealErr(Unsupported("a live query has no full-text or vector search: a search reads its index, and a notice is of one written row; watch the rows with a `filter`, and search them when a notice comes")))
+expect Surreal.from(reviews).nearest(review_vectors, [1, 0], Exact(2)).select_value(|(r, _)| r.id).live({}, []).request().map_ok(|r| r.to_script()) == Err(SurrealErr(Unsupported("a live query has no full-text or vector search: a search reads its index, and a notice is of one written row; watch the rows with a `filter`, and search them when a notice comes")))
 
 # A prepared search, with a parameter of another filter.
 expect Surreal.from(reviews).search(review_text, "sturdy").filter_by(|p, (r, _)| r.product.id == p.product).select_value(|(r, _)| r.id).prepare({ product: pen_id }).request().map_ok(|r| r.to_script()) == Ok("LET $product = product:⟨pen⟩;\nLET $_1 = 'sturdy';\nSELECT VALUE record::id(id) FROM review WHERE (text @1@ $_1) AND (product = $product);")
@@ -1000,13 +1000,13 @@ Kinds : { id : Str, day : Surreal.Date, at : Surreal.TimeOfDay, span : Surreal.I
 kinds : Surreal.Table(Kinds)
 kinds = Surreal.table("kinds")
 
-kinds_on : Surreal.Date -> Try(Str, Surreal.Error)
+kinds_on : Surreal.Date -> Try(Str, [SurrealErr(Surreal.Error)])
 kinds_on = |day| Surreal.from(kinds).filter(|k| k.day == day).select_value(|k| k.id).ready().request().map_ok(|r| r.to_script())
 
 expect kinds_on(Surreal.Date.from_days(5)) == Ok("LET $_1 = 5i32;\nSELECT VALUE record::id(id) FROM kinds WHERE (day - <date>'1970-01-01') = $_1;")
 expect Surreal.from(kinds).filter(|k| k.day < Surreal.Date.from_days(0)).select_value(|k| k.id).ready().request().map_ok(|r| r.to_script()) == Ok("SELECT VALUE record::id(id) FROM kinds WHERE (day - <date>'1970-01-01') < 0;")
 expect Surreal.from(kinds).filter_by(|p, k| k.at == p.at).select_value(|k| k.id).prepare({ at: Surreal.TimeOfDay.from_nanos(1) ?? crash "valid" }).request().map_ok(|r| r.to_script()) == Ok("LET $at = <time>'00:00:00.000000001';\nSELECT VALUE record::id(id) FROM kinds WHERE duration::nanos(<duration>at) = duration::nanos(<duration>$at);")
-expect Surreal.from(kinds).filter_by(|p, k| k.span == p.span).select_value(|k| k.id).prepare({ span: Surreal.Interval.from_parts({ months: 1, days: 0, micros: 0 }) }).request().map_ok(|r| r.to_script()) == Err(Unsupported("in `filter_by`: a `interval` in a clause has no SurrealQL form for its parts; compare it in Roc after the read"))
+expect Surreal.from(kinds).filter_by(|p, k| k.span == p.span).select_value(|k| k.id).prepare({ span: Surreal.Interval.from_parts({ months: 1, days: 0, micros: 0 }) }).request().map_ok(|r| r.to_script()) == Err(SurrealErr(Unsupported("in `filter_by`: a `interval` in a clause has no SurrealQL form for its parts; compare it in Roc after the read")))
 
 CityOrders : { city : Str, n : F64 }
 

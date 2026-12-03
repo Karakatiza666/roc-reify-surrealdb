@@ -97,7 +97,7 @@ e_frames = [e_0, e_1, e_2, e_3, e_4, e_5]
 # ------------------------------------------------------------- the helpers
 
 ## The inbox after each frame, in order.
-fed : Surreal.Inbox, List(List(U8)) -> Try(Surreal.Inbox, Surreal.Error)
+fed : Surreal.Inbox, List(List(U8)) -> Try(Surreal.Inbox, [SurrealErr(Surreal.Error)])
 fed = |inbox, frames| frames.fold_try(inbox, |acc, bytes| acc.accept(bytes))
 
 ## The position of the reply to `id` in the frames.
@@ -105,7 +105,7 @@ reply_at : List(List(U8)), U64 -> Try(U64, [NotFound])
 reply_at = |frames, id| frames.find_first_index(|f| Surreal.Inbox.key_of(f) == Ok(Reply(id)))
 
 ## Whether the inbox gives the reply to `id`, and that reply has the id.
-gives_reply : Try(Surreal.Inbox, Surreal.Error), U64 -> Bool
+gives_reply : Try(Surreal.Inbox, [SurrealErr(Surreal.Error)]), U64 -> Bool
 gives_reply = |inbox, id| match inbox {
 	Ok(i) =>
 		match i.take_reply(id) {
@@ -116,20 +116,20 @@ gives_reply = |inbox, id| match inbox {
 }
 
 ## The inbox after the reply to `id` is taken.
-without_reply : Try(Surreal.Inbox, Surreal.Error), U64 -> Try(Surreal.Inbox, Surreal.Error)
+without_reply : Try(Surreal.Inbox, [SurrealErr(Surreal.Error)]), U64 -> Try(Surreal.Inbox, [SurrealErr(Surreal.Error)])
 without_reply = |inbox, id| match inbox?.take_reply(id) {
 	Taken(t) => Ok(t.inbox)
-	Waiting => Err(Wire("no reply ${id.to_str()}"))
+	Waiting => Err(SurrealErr(Wire("no reply ${id.to_str()}")))
 }
 
 ## Each queued notice of a watch, taken and applied in turn: the watch and
 ## the inbox after them, the changes, and what the inbox says then.
 Drained : { live : Surreal.Live(Row), inbox : Surreal.Inbox, changes : List(Surreal.Change(Row)), last : [Waiting, Ended] }
 
-drained : Surreal.Live(Row), Try(Surreal.Inbox, Surreal.Error) -> Try(Drained, Surreal.Error)
+drained : Surreal.Live(Row), Try(Surreal.Inbox, [SurrealErr(Surreal.Error)]) -> Try(Drained, [SurrealErr(Surreal.Error)])
 drained = |live, inbox| drain_from({ live, inbox: inbox?, changes: [], last: Waiting })
 
-drain_from : Drained -> Try(Drained, Surreal.Error)
+drain_from : Drained -> Try(Drained, [SurrealErr(Surreal.Error)])
 drain_from = |state| match state.inbox.take_notice(state.live.lives()) {
 	Taken(t) =>
 		match state.live.receive(t.bytes)? {
@@ -142,11 +142,11 @@ drain_from = |state| match state.inbox.take_notice(state.live.lives()) {
 }
 
 ## The frames, read into the inbox that a case before left.
-fed_after : Try(Drained, Surreal.Error), List(List(U8)) -> Try(Surreal.Inbox, Surreal.Error)
+fed_after : Try(Drained, [SurrealErr(Surreal.Error)]), List(List(U8)) -> Try(Surreal.Inbox, [SurrealErr(Surreal.Error)])
 fed_after = |before, frames| fed(before?.inbox, frames)
 
 ## The notices of the watch that a case before left.
-drained_after : Try(Drained, Surreal.Error), Try(Surreal.Inbox, Surreal.Error) -> Try(Drained, Surreal.Error)
+drained_after : Try(Drained, [SurrealErr(Surreal.Error)]), Try(Surreal.Inbox, [SurrealErr(Surreal.Error)]) -> Try(Drained, [SurrealErr(Surreal.Error)])
 drained_after = |before, inbox| drained(before?.live, inbox)
 
 ## The reply is not in the inbox yet.
@@ -183,7 +183,7 @@ removed : Surreal.Table(Row), Str, I64 -> Surreal.Change(Row)
 removed = |table, key, v| Removed(ref(table, key), { id: key, v })
 
 ## The uuids of the queued notices.
-queued : Try(Surreal.Inbox, Surreal.Error) -> List(Surreal.Uuid)
+queued : Try(Surreal.Inbox, [SurrealErr(Surreal.Error)]) -> List(Surreal.Uuid)
 queued = |inbox| match inbox {
 	Ok(i) => i.notices().map(|n| n.live)
 	Err(_) => []
@@ -199,7 +199,7 @@ uuid_of = |live| match live.lives() {
 
 # Five requests in flight: 10 sleeps, 11 and 13 create rows. The replies
 # come out of order, and each is kept by its id until a call takes it.
-a_inbox : Try(Surreal.Inbox, Surreal.Error)
+a_inbox : Try(Surreal.Inbox, [SurrealErr(Surreal.Error)])
 a_inbox = fed(watching, a_frames)
 
 expect (reply_at(a_frames, 11) ?? 9) < (reply_at(a_frames, 10) ?? 0)
@@ -214,7 +214,7 @@ expect match fed(watching, a_frames.drop_last(1)) {
 }
 
 # The notices of the two creates are kept while the replies come.
-a_drained : Try(Drained, Surreal.Error)
+a_drained : Try(Drained, [SurrealErr(Surreal.Error)])
 a_drained = drained(live_a, a_inbox)
 
 expect a_drained.map_ok(|d| same_changes(d.changes, [added(mux_a, "k1", 1), added(mux_a, "k2", 2)])) == Ok(Bool.True)
@@ -228,7 +228,7 @@ expect fed(Surreal.Inbox.empty({}), a_frames).map_ok(|i| i.replies().len()) == O
 
 # A write over HTTP while request 20 sleeps: both notices come before the
 # reply, and stay in the inbox.
-b_inbox : Try(Surreal.Inbox, Surreal.Error)
+b_inbox : Try(Surreal.Inbox, [SurrealErr(Surreal.Error)])
 b_inbox = fed_after(a_drained, b_frames)
 
 expect reply_at(b_frames, 20) == Ok(2)
@@ -238,7 +238,7 @@ expect match fed_after(a_drained, b_frames.take_first(2)) {
 }
 expect gives_reply(b_inbox, 20)
 
-b_drained : Try(Drained, Surreal.Error)
+b_drained : Try(Drained, [SurrealErr(Surreal.Error)])
 b_drained = drained_after(a_drained, without_reply(b_inbox, 20))
 
 expect b_drained.map_ok(|d| d.changes == [added(mux_a, "k3", 3), removed(mux_a, "k1", 1)]) == Ok(Bool.True)
@@ -247,12 +247,12 @@ expect b_drained.map_ok(|d| d.changes == [added(mux_a, "k3", 3), removed(mux_a, 
 
 # A create and a `RETURN` in one request. The notice of the create can
 # come after the reply to the request that made it: the inbox keeps it.
-c_inbox : Try(Surreal.Inbox, Surreal.Error)
+c_inbox : Try(Surreal.Inbox, [SurrealErr(Surreal.Error)])
 c_inbox = fed_after(b_drained, c_frames)
 
 expect gives_reply(c_inbox, 30)
 
-c_drained : Try(Drained, Surreal.Error)
+c_drained : Try(Drained, [SurrealErr(Surreal.Error)])
 c_drained = drained_after(b_drained, without_reply(c_inbox, 30))
 
 expect c_drained.map_ok(|d| d.changes == [added(mux_a, "k4", 4)]) == Ok(Bool.True)
@@ -261,16 +261,16 @@ expect c_drained.map_ok(|d| d.changes == [added(mux_a, "k4", 4)]) == Ok(Bool.Tru
 
 # One request writes to both tables. The notices of one watch are taken,
 # and the notices of the other stay, in their order.
-two_inbox : Try(Surreal.Inbox, Surreal.Error)
+two_inbox : Try(Surreal.Inbox, [SurrealErr(Surreal.Error)])
 two_inbox = without_reply(fed_after(c_drained, two_frames), 41)
 
-two_b : Try(Drained, Surreal.Error)
+two_b : Try(Drained, [SurrealErr(Surreal.Error)])
 two_b = drained(live_b, two_inbox)
 
 expect two_b.map_ok(|d| d.changes == [added(mux_b, "k1", 1), updated(mux_b, "k1", 2)]) == Ok(Bool.True)
 expect queued(two_b.map_ok(|d| d.inbox)) == [uuid_of(live_a), uuid_of(live_a)]
 
-two_a : Try(Drained, Surreal.Error)
+two_a : Try(Drained, [SurrealErr(Surreal.Error)])
 two_a = drained_after(c_drained, two_b.map_ok(|d| d.inbox))
 
 expect two_a.map_ok(|d| d.changes == [added(mux_a, "k5", 5), updated(mux_a, "k5", 6)]) == Ok(Bool.True)
@@ -299,7 +299,7 @@ e_notice_first = {
 }
 
 ## The frames up to the reply to 50, then `unwatch`, then the rest.
-killed_inbox : List(List(U8)) -> Try(Surreal.Inbox, Surreal.Error)
+killed_inbox : List(List(U8)) -> Try(Surreal.Inbox, [SurrealErr(Surreal.Error)])
 killed_inbox = |frames| {
 	upto = (reply_at(frames, 50) ?? 0) + 1
 	sent = fed(watching, frames.take_first(upto))?.unwatch(live_a.lives())
@@ -321,7 +321,7 @@ expect [e_frames, e_swapped, e_notice_first].all(
 
 # With no `kill!` on this session, `KILLED` is a notice of the watch: the
 # watch reads its notices, then ends.
-e_drained : Try(Drained, Surreal.Error)
+e_drained : Try(Drained, [SurrealErr(Surreal.Error)])
 e_drained = drained(live_a, fed(watching, e_frames))
 
 expect e_drained.map_ok(|d| d.changes == [added(mux_a, "k6", 6)]) == Ok(Bool.True)

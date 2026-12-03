@@ -87,7 +87,7 @@ Fields come out in name order, and a record gets one `DEFINE FIELD` for each par
 
 ### Types that are refused
 
-`Surreal.schema` gives `Err(BadSchema(why))` for these types. `why` names the field.
+`Surreal.schema` gives `Err(SurrealErr(BadSchema(why)))` for these types. `why` names the field.
 
 | Roc type | Reason in `why` |
 | --- | --- |

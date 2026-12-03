@@ -12,7 +12,7 @@ a call in a clause
   |-- a Roc builtin in the tables below ----> allowed
   |-- Surreal.<Namespace>.<function> -------> allowed (see Package functions)
   |-- a method with a form of its own ------> allowed (see the last table of this section)
-  `-- anything else ------------------------> Err(Unsupported(..)) when you build the statement
+  `-- anything else ------------------------> Err(SurrealErr(Unsupported(..))) when you build the statement
 ```
 
 | Group | Examples | Where it is described |
@@ -22,7 +22,7 @@ a call in a clause
 | Your own functions | `referred`, `Clinic.bill` | The translator expands the body at the call. A function that calls itself is refused |
 | Database functions | `fever_fn.call2(..)` | [Database functions](#database-functions) |
 
-A refusal is a value. `prepare` and `to_surql` give `Err(Unsupported(why))` and the text names the clause, as `in `filter`: ..`. The program still compiles. See [Build-time errors](errors.md#build-time-errors).
+A refusal is a value. `prepare` and `to_surql` give `Err(SurrealErr(Unsupported(why)))` and the text names the clause, as `in `filter`: ..`. The program still compiles. See [Build-time errors](errors.md#build-time-errors).
 
 Some methods have a form that this page does not list. Other pages describe them:
 
@@ -143,7 +143,7 @@ From a real run, with an `Owner` row that has `name`, `email`, `phone ?: Str`, `
 
 ## Refused builtins
 
-A refused builtin gives `Err(Unsupported(why))`. It never gives a wrong query. The reason is that Roc and SurrealDB give different results, or that SurrealDB has no function with the same meaning.
+A refused builtin gives `Err(SurrealErr(Unsupported(why)))`. It never gives a wrong query. The reason is that Roc and SurrealDB give different results, or that SurrealDB has no function with the same meaning.
 
 | Roc builtin | Reason | Use instead |
 | --- | --- | --- |
@@ -462,7 +462,7 @@ For any other SurrealDB function, add a form with [Extend the translator](advanc
 
 | Limit | What to do instead |
 | --- | --- |
-| A call with no form is `Err(Unsupported(..))` at run time, not a compile error | Put `expect q.to_surql().is_ok()` in your module for each query |
+| A call with no form is `Err(SurrealErr(Unsupported(..)))` at run time, not a compile error | Put `expect q.to_surql().is_ok()` in your module for each query |
 | An intrinsic called in code that runs is the compile error `exists only in reified code` | Call it only in a clause. Use a mirror function when you need the value in Roc |
 | A builtin, a mirror function or an intrinsic passed as a value is a compile error | Wrap it: `tags.any(\|t\| Surreal.Text.is_email(t))` |
 | `List.sort` and `sort_reversed` work only for whole numbers and `Dec` | Sort in Roc, or order the result with `order_by` |

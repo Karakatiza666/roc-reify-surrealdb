@@ -97,7 +97,7 @@ From `examples/client.roc`, `login`. You do not write the `login` of a record us
 A refused login is the error `Server(Denied(message))`. A real run with the password `wrong`:
 
 ```text
-Err(Server(Denied("There was a problem with authentication")))
+Err(SurrealErr(Server(Denied("There was a problem with authentication"))))
 ```
 
 ## Open a session
@@ -135,7 +135,7 @@ On a script app (no platform) you cannot open a session. See [Limits](#limits).
 ```roc
 # Fragment: uses `session` from above and `bin_rows` from examples/client.roc.
 done = session.run!(bin_rows.map_err(Str.inspect)?)
-# done.result : Try(List(Bin), Surreal.Error)
+# done.result : Try(List(Bin), [SurrealErr(Surreal.Error)])
 # done.session : the session for the next call
 ```
 
@@ -160,9 +160,9 @@ hit:  Ok(Ok({ id: "b1", label: "Top" }))
 miss: Ok(Err(NotFound))
 ```
 
-`prepare_one` of a query that is not from `table.at` is `Err(Unsupported(..))` when you build it. The message tells you to use `prepare`.
+`prepare_one` of a query that is not from `table.at` is `Err(SurrealErr(Unsupported(..)))` when you build it. The message tells you to use `prepare`.
 
-A statement that the server refuses is `Err(Server(error))`, typed by its kind (see [Server errors](errors.md#server-errors)). A row that does not fit the type is `Err(Decode(..))`. Every error is listed in [One error type](errors.md#one-error-type).
+A statement that the server refuses is `Err(SurrealErr(Server(error)))`, typed by its kind (see [Server errors](errors.md#server-errors)). A row that does not fit the type is `Err(SurrealErr(Decode(..)))`. Every error is listed in [One error type](errors.md#one-error-type).
 
 ## Two statements in one request
 
@@ -179,10 +179,10 @@ twin_then_rows = batch(bins.create(twin_bin), bin_rows)
 From `examples/client.roc:368`, `batch` and `twin_then_rows`. A real run, where `b1` has the label `Top` and the unique index refuses the twin:
 
 ```text
-Ok((Ok([{ id: "b2", label: "Mid" }]), Err(Server(Unique({ fields: ["label"], .. })))))
+Ok((Ok([{ id: "b2", label: "Mid" }]), Err(SurrealErr(Server(Unique({ fields: ["label"], .. }))))))
 ```
 
-The text of the request has the `LET` lines of both statements, then the statements. A name that both statements bind must have one value. With two values the build gives `Err(Unsupported("`$label` is bound to two different values in one script"))`. A request that the server refuses as a whole is one error for the whole `Prepared`.
+The text of the request has the `LET` lines of both statements, then the statements. A name that both statements bind must have one value. With two values the build gives `Err(SurrealErr(Unsupported("`$label` is bound to two different values in one script")))`. A request that the server refuses as a whole is one error for the whole `Prepared`.
 
 `then` is not a transaction. A write that fails does not undo the other write. For that, use a [transaction](#transactions).
 
@@ -244,7 +244,7 @@ COMMIT;
 The result of the whole transaction is the nested pair of the results, or one `Aborted` error. The unique index refuses `b4`, so nothing is stored:
 
 ```text
-Err(Aborted({ at: 1, error: Unique({ fields: ["label"], .. }) }))
+Err(SurrealErr(Aborted({ at: 1, error: Unique({ fields: ["label"], .. }) })))
 ```
 
 | Part of the error | Meaning |
@@ -276,7 +276,7 @@ COMMIT;
 | Fact | Detail |
 | --- | --- |
 | Result | `Ok([[first_bin], [second_bin]])`, or one `Aborted({ at, error })`, where `at` is the place in the list. A twin of an existing label at place 1 gives `at: 1` |
-| An empty list | `Err(Unsupported("a transaction needs a statement"))` |
+| An empty list | `Err(SurrealErr(Unsupported("a transaction needs a statement")))` |
 | Statements of one type | The list has one type. For different types, use `begin`, `then` and `commit` |
 | Items | Each item is a `Prepared`. `bins.create(first)?` gives one |
 
@@ -301,8 +301,8 @@ session = opened.knowing([bin_def])
 `knowing` gives the session back, with no `Try`. A real run of the same `create` on both sessions:
 
 ```text
-without: Err(Server(Index({ index: "bin_label_unique", record: "bin:b1", value: "'Top'", .. })))
-with:    Err(Server(Unique({ fields: ["label"], index: "bin_label_unique", record: "bin:b1", table: "bin", value: "'Top'", .. })))
+without: Err(SurrealErr(Server(Index({ index: "bin_label_unique", record: "bin:b1", value: "'Top'", .. }))))
+with:    Err(SurrealErr(Server(Unique({ fields: ["label"], index: "bin_label_unique", record: "bin:b1", table: "bin", value: "'Top'", .. }))))
 ```
 
 Without `knowing` the error is `Index`. With it the error is `Unique`, and you can match on the table and the fields (see [Match on an error](errors.md#match-on-an-error)). `Def.unique` makes the index (see [Unique keys and indexes](schema.md#unique-keys-and-indexes)).

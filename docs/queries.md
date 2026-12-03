@@ -460,7 +460,7 @@ A session does not send the `LET` form. It sends each value in the `vars` of the
 
 A parameter may not have one of the names that SurrealDB sets (`auth`, `session`, `token`, `access`) or binds itself in a subquery, a closure or a write (`this`, `parent`, `before`, `after`, `input`, `event`, `value`). The statement holds an `Unsupported` error that names it.
 
-`to_surql`, `statement`, `request` and `checked` give `Err(Unsupported(why))` when a clause has no SurrealQL form. Put one `expect prepared.checked().is_ok()` for each query in your module, so that `roc test` finds a refusal. [Getting started](getting-started.md#print-the-surrealql) shows a script app that prints a query.
+`to_surql`, `statement`, `request` and `checked` give `Err(SurrealErr(Unsupported(why)))` when a clause has no SurrealQL form. Put one `expect prepared.checked().is_ok()` for each query in your module, so that `roc test` finds a refusal. [Getting started](getting-started.md#print-the-surrealql) shows a script app that prints a query.
 
 ## Limits
 

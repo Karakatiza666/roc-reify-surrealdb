@@ -140,12 +140,12 @@ ready = |prepared| match prepared.checked() {
 }
 
 ## The text of a request, or why there is none.
-request_of : Surreal.Prepared(out) -> Try(Str, Surreal.Error)
+request_of : Surreal.Prepared(out) -> Try(Str, [SurrealErr(Surreal.Error)])
 request_of = |prepared| prepared.request().map_ok(|r| r.to_script())
 
 ## The statements with the values written in: the text of a write before
 ## its values became vars.
-inlined_of : Surreal.Prepared(out) -> Try(Str, Surreal.Error)
+inlined_of : Surreal.Prepared(out) -> Try(Str, [SurrealErr(Surreal.Error)])
 inlined_of = |prepared| prepared.statement().map_ok(|st| "${st.inlined};")
 
 fevers : Surreal.Prepared(List(VitalLine))
@@ -220,7 +220,7 @@ relabel_write = kennels.update_by(|p, k| k.id == p.key, |p, k| { ..k, label: p.l
 relabel_read : Surreal.Prepared(List(KennelLine))
 relabel_read = Surreal.from(kennel_reads).filter_by(|p, k| k.id == p.key).select(|k| { label: k.label, carers: k.cares_for.list().len().to_i64_wrap() }).prepare({ key: "q" })
 
-relabel : Surreal.Prepared((Try(List(Kennel), Surreal.Error), Try(List(KennelLine), Surreal.Error)))
+relabel : Surreal.Prepared((Try(List(Kennel), [SurrealErr(Surreal.Error)]), Try(List(KennelLine), [SurrealErr(Surreal.Error)])))
 relabel = relabel_write.then(relabel_read)
 
 remove_carers : Surreal.Prepared(List(Carer))
@@ -292,13 +292,13 @@ expect inlined_of(kennels.replace(quay_wing)) == Ok("UPDATE kennel:⟨q⟩ CONTE
 expect request_of(kennels.delete_at(kennels.id("q")).prepare({})) == Ok("DELETE kennel:⟨q⟩ RETURN BEFORE;")
 expect request_of(cares_for.delete_at(cares_for.id("ida_q")).prepare({})) == Ok("DELETE cares_for:⟨ida_q⟩ RETURN BEFORE;")
 expect request_of(kennels.update_at_by(kennels.id("q"), |p, k| { ..k, label: p.label }).prepare({ label: "Quay wing" })) == Ok("LET $label = 'Quay wing';\nUPDATE kennel:⟨q⟩ SET label = $label RETURN AFTER;")
-expect request_of(kennels.delete_at(Surreal.Unchecked.id("site", "q")).prepare({})) == Err(Unsupported("the id `site:⟨q⟩` is not of the table `kennel`"))
-expect request_of(daily_view.replace({ kennel: kennels.id("a"), day: day_start, readings: 1, fevers: 0 })) == Err(Unsupported("`vital_daily` is a view, and a view is read-only"))
+expect request_of(kennels.delete_at(Surreal.Unchecked.id("site", "q")).prepare({})) == Err(SurrealErr(Unsupported("the id `site:⟨q⟩` is not of the table `kennel`")))
+expect request_of(daily_view.replace({ kennel: kennels.id("a"), day: day_start, readings: 1, fevers: 0 })) == Err(SurrealErr(Unsupported("`vital_daily` is a view, and a view is read-only")))
 
 # The row of one key: `FROM` the record, read as the row or `NotFound`.
 expect oslo_site.request().map_ok(|r| r.to_script()) == Ok("SELECT area, record::id(id) AS id, location, name FROM site:⟨oslo⟩;")
 expect oslo_value.request().map_ok(|r| r.to_script()) == Ok("SELECT VALUE { area: area, id: record::id(id), location: location, name: name } FROM site:⟨oslo⟩;")
-expect request_of(Surreal.from(sites).select(|r| r).prepare_one({})) == Err(Unsupported("`prepare_one` reads the row of one key, a query from `Table.at`; this query can return several rows: take `prepare`"))
+expect request_of(Surreal.from(sites).select(|r| r).prepare_one({})) == Err(SurrealErr(Unsupported("`prepare_one` reads the row of one key, a query from `Table.at`; this query can return several rows: take `prepare`")))
 
 expect inlined_of(carers.upsert(kim_b)) == Ok("UPSERT carer:⟨kim⟩ CONTENT { name: 'Kim B' } RETURN AFTER;")
 
@@ -316,12 +316,12 @@ expect inlined_of(payments.insert(paid)) == Ok("BEGIN;\nINSERT INTO payment [{ i
 expect payment_lines.request().map_ok(|r| r.to_script()) == Ok("SELECT (IF pay.kind = 'Card' THEN 1 ELSE IF pay = 'Cash' THEN 0 ELSE IF pay.kind = 'Check' THEN pay.value ELSE pay.value[1] END) AS amount, record::id(id) AS id FROM payment;")
 
 # A view is read-only, for a delete too.
-expect daily_view.edit(Delete({ kennel: kennels.id("a"), day: day_start, readings: 1, fevers: 0 })).checked().map_ok(|_| {}) == Err(Unsupported("`vital_daily` is a view, and a view is read-only"))
+expect daily_view.edit(Delete({ kennel: kennels.id("a"), day: day_start, readings: 1, fevers: 0 })).checked().map_ok(|_| {}) == Err(SurrealErr(Unsupported("`vital_daily` is a view, and a view is read-only")))
 
 # ------------------------------------------------------- the replies
 
 ## The rows read, and the rows of Roc, are the same multiset of texts.
-same_rows : Try(List(a), Surreal.Error), List(a) -> Bool
+same_rows : Try(List(a), [SurrealErr(Surreal.Error)]), List(a) -> Bool
 same_rows = |got, want| match got {
 	Ok(rows) => {
 		have = rows.map(Str.inspect)
@@ -408,14 +408,14 @@ expect same_rows(payment_rows.result(payment_rows_reply), paid)
 expect same_rows(payment_lines.result(payment_lines_reply), paid.map(payment_line))
 
 # A statement that fails is a `Server` error with the message of the server.
-expect ready(kennels.create(quay)).result(create_kennel_again_reply) == Err(Server(Exists({ what: "Record", name: "kennel:q", message: "Database record `kennel:q` already exists" })))
+expect ready(kennels.create(quay)).result(create_kennel_again_reply) == Err(SurrealErr(Server(Exists({ what: "Record", name: "kennel:q", message: "Database record `kennel:q` already exists" }))))
 
 # A reply to another request: the count of the results differs.
-expect daily.result(relabel_reply) == Err(Wire("a reply of 2 results to 1 statements"))
+expect daily.result(relabel_reply) == Err(SurrealErr(Wire("a reply of 2 results to 1 statements")))
 
 # Rows that do not fit the type. A row is read on its own (`Surreal.row_of`),
 # so the place is in the row: a map where an `I64` must be.
-expect fastest_pulses.result(fevers_reply).map_ok(|_| {}) == Err(Decode({ path: "", message: "the value at byte 0 does not fit its Roc type" }))
+expect fastest_pulses.result(fevers_reply).map_ok(|_| {}) == Err(SurrealErr(Decode({ path: "", message: "the value at byte 0 does not fit its Roc type" })))
 
 # ---------------------------------------------- transactions and batches
 
@@ -439,7 +439,7 @@ low_bin = { id: "b4", label: "Low" }
 bin_rows : Surreal.Prepared(List(Bin))
 bin_rows = Surreal.from(bins).select(|r| r).prepare({})
 
-batch : Surreal.Prepared(a), Surreal.Prepared(b) -> Surreal.Prepared((Try(a, Surreal.Error), Try(b, Surreal.Error)))
+batch : Surreal.Prepared(a), Surreal.Prepared(b) -> Surreal.Prepared((Try(a, [SurrealErr(Surreal.Error)]), Try(b, [SurrealErr(Surreal.Error)])))
 batch = |first, second| first.then(second)
 
 atomic : Surreal.Prepared(a), Surreal.Prepared(b) -> Surreal.Prepared((a, b))
@@ -451,7 +451,7 @@ atomic3 = |first, second, third| first.begin().then(second).then(third).commit()
 twin_in_transaction : Surreal.Prepared((List(Bin), List(Bin)))
 twin_in_transaction = atomic(bins.create(side_bin), bins.insert([low_bin, twin_bin]))
 
-twin_then_rows : Surreal.Prepared((Try(List(Bin), Surreal.Error), Try(List(Bin), Surreal.Error)))
+twin_then_rows : Surreal.Prepared((Try(List(Bin), [SurrealErr(Surreal.Error)]), Try(List(Bin), [SurrealErr(Surreal.Error)])))
 twin_then_rows = batch(bins.create(twin_bin), bin_rows)
 
 stock_up : Surreal.Prepared(((List(Bin), List(Bin)), List(Bin)))
@@ -472,12 +472,12 @@ expect inlined_of(twin_then_rows) == Ok("CREATE bin:⟨b2⟩ CONTENT { label: 'T
 
 # The insert, the second part, fails the transaction: the error is its
 # own, at its place, and the create before it is rolled back.
-expect ready(twin_in_transaction).result(twin_in_transaction_reply) == Err(Aborted({ at: 1, error: label_taken }))
+expect ready(twin_in_transaction).result(twin_in_transaction_reply) == Err(SurrealErr(Aborted({ at: 1, error: label_taken })))
 expect ready(bin_rows).result(bins_after_abort_reply) == Ok(stock)
 
 # On their own, each statement keeps its result: the create fails, and
 # the read after it has the rows.
-expect ready(twin_then_rows).result(twin_then_rows_reply) == Ok((Err(Server(label_taken)), Ok(stock)))
+expect ready(twin_then_rows).result(twin_then_rows_reply) == Ok((Err(SurrealErr(Server(label_taken))), Ok(stock)))
 
 # A transaction that commits: the result of each part, nested as the
 # `then`s nest.
@@ -500,11 +500,11 @@ twins_in_list : Surreal.Prepared(List(List(Bin)))
 twins_in_list = all_of([bins.create(spare_bin), bins.create(twin_bin)])
 
 expect inlined_of(twins_in_list) == Ok("BEGIN;\nCREATE bin:⟨b5⟩ CONTENT { label: 'Spare' } RETURN AFTER;\nCREATE bin:⟨b2⟩ CONTENT { label: 'Top' } RETURN AFTER;\nCOMMIT;")
-expect Surreal.transaction([]).request().map_ok(|r| r.to_script()) == Err(Unsupported("a transaction needs a statement"))
+expect Surreal.transaction([]).request().map_ok(|r| r.to_script()) == Err(SurrealErr(Unsupported("a transaction needs a statement")))
 
 # The second create fails all: the error is at its place. When all commit,
 # the result is the result of each, in order.
-expect ready(twins_in_list).result(twins_in_list_reply) == Err(Aborted({ at: 1, error: label_taken }))
+expect ready(twins_in_list).result(twins_in_list_reply) == Err(SurrealErr(Aborted({ at: 1, error: label_taken })))
 expect ready(all_of([bins.create(spare_bin), bins.create(rack_bin)])).result(spares_in_list_reply) == Ok([[spare_bin], [rack_bin]])
 
 # A section of a migration is one transaction with no result: the removal
@@ -524,7 +524,7 @@ loose = [bins.define().done()]
 
 expect migrate(pinned, loose).request().map_ok(|r| r.to_script()) == Ok("BEGIN;\nREMOVE INDEX IF EXISTS bin_label_unique ON bin;\nCOMMIT;")
 expect migrate(pinned, loose).result(unpin_labels_reply) == Ok({})
-expect migrate(loose, pinned).result(pin_labels_again_reply) == Err(Server(label_taken))
+expect migrate(loose, pinned).result(pin_labels_again_reply) == Err(SurrealErr(Server(label_taken)))
 
 # A migration with no statement has no section, so nothing is sent.
 expect Surreal.plan(Surreal.schema(loose) ?? "", loose).map_ok(|p| p.prepare(DropData).map_ok(|all| all.len())) == Ok(Ok(0))
@@ -595,7 +595,7 @@ expect ready(shift_at(early)).result(shift_at_key_reply) == Ok(Ok({ id: early.ke
 expect ready(delete_shift(early)).result(delete_shift_reply) == Ok([{ id: early.key(), label: "Early" }])
 
 # A reply to a write of another table: the key is of `shift`, not `task`.
-expect ready(tasks.create_new(feed)).result(create_shift_reply).map_ok(|rows| rows.map(|r| r.id)) == Err(Wire("a row that a write of `task` made has no text key of `task`"))
+expect ready(tasks.create_new(feed)).result(create_shift_reply).map_ok(|rows| rows.map(|r| r.id)) == Err(SurrealErr(Wire("a row that a write of `task` made has no text key of `task`")))
 
 # A create and an insert of rows with no key, in one transaction.
 expect atomic(shifts.create_new({ label: "Early" }), shifts.insert_new([{ label: "Late" }])).statement().map_ok(|st| "${st.inlined};") == Ok("BEGIN;\nCREATE shift CONTENT { label: 'Early' } RETURN AFTER;\nINSERT INTO shift [{ label: 'Late' }] RETURN AFTER;\nCOMMIT;")
@@ -707,7 +707,7 @@ expect ready(tallies.patch_ops_at(tallies.id("t3"), patch_ops)).result(patch_ops
 # A path that the row does not have is the server's error.
 expect
 	match ready(tallies.patch_ops_at(tallies.id("t3"), [Replace(["nope"], Cbor.Value.Int(1))])).result(patch_no_such_field_reply) {
-		Err(Server(e)) => e.message().contains("no such field")
+		Err(SurrealErr(Server(e))) => e.message().contains("no such field")
 		_ => Bool.False
 	}
 expect ready(Surreal.from(tallies).select(|r| r).prepare({})).result(tallies_bumped_reply).map_ok(|rows| rows.map(|t| t.id)) == Ok(["t1", "t2", "t3"])

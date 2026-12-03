@@ -33,7 +33,7 @@ pets = Surreal.table("pet")
 script : Surreal.Prepared(out) -> Str
 script = |prepared| match prepared.request().map_ok(|r| r.to_script()) {
 	Ok(text) => text
-	Err(e) => "error: ${Str.inspect(e)}"
+	Err(SurrealErr(e)) => "error: ${Str.inspect(e)}"
 }
 
 # One translation, two calls: the same text, and each call its own value.
@@ -89,7 +89,7 @@ expect script(Surreal.from(medications).select(|m| m).limit(3).ready()) == "SELE
 
 # Two statements that both capture: the second's slots come after the
 # first's, so each name has one value.
-both : Dec, Dec -> Surreal.Prepared((Try(List(Medication), Surreal.Error), Try(List(Medication), Surreal.Error)))
+both : Dec, Dec -> Surreal.Prepared((Try(List(Medication), [SurrealErr(Surreal.Error)]), Try(List(Medication), [SurrealErr(Surreal.Error)])))
 both = |a, b| cheaper_than(a).then(cheaper_than(b))
 
 expect script(both(0.9, 2.0)) == "LET $_1 = 0.9dec;\nLET $_2 = 2.0dec;\nSELECT record::id(id) AS id, name, stock, unit_price FROM medication WHERE unit_price < $_1;\nSELECT record::id(id) AS id, name, stock, unit_price FROM medication WHERE unit_price < $_2;"

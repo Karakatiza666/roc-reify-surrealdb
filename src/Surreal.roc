@@ -1396,8 +1396,8 @@ Surreal :: {}.{
 	## The schema script of every function and table: functions, tables,
 	## fields, indexes, events, in that order. The list is also where a link
 	## finds its target table.
-	schema : List(Defined) -> Try(Str, Error)
-	schema = |defined| Schema.script(defined)
+	schema : List(Defined) -> Try(Str, [SurrealErr(Error)])
+	schema = |defined| wrapped(Schema.script(defined))
 
 	## What a person reads before a migration file runs (`Plan.warnings`).
 	## Each is a `-- warning:` line of the file.
@@ -1408,25 +1408,15 @@ Surreal :: {}.{
 	## SurrealDB 4 at compatibility level 4. Only a statement that is new
 	## or changed is in it, so an index or a view that did not change is
 	## not built again. A rename is a drop and a definition.
-	plan : Str, List(Defined) -> Try(Plan, Error)
-	plan = |previous, to| {
-		old = Migrate.lines(previous)
-		new = Schema.script_lines(to)?
-		Ok(Plan.({ p: { steps: Schema.migration_steps(old, new, Schema.field_infos(to)?), old, new, from: previous, replaces: [] } }))
-	}
+	plan : Str, List(Defined) -> Try(Plan, [SurrealErr(Error)])
+	plan = |previous, to| wrapped(surreal_plan(previous, to))
 
 	## Whether the snapshot is the schema: `Ok` with the tables and fields
 	## that a `KeepData` file kept and the schema dropped, else a
 	## `Migration` error with `Unplanned` and the statements that a new
 	## file needs. For an `expect` next to the schema.
-	check : Str, List(Defined) -> Try({ pending_drops : List(Str) }, Error)
-	check = |snapshot, defined| {
-		planned = Surreal.plan(snapshot, defined)?
-		match planned.statements(KeepData).join() {
-			[] => Ok({ pending_drops: planned.dropped() })
-			pending => Err(Migration({ name: "", problem: Unplanned(pending) }))
-		}
-	}
+	check : Str, List(Defined) -> Try({ pending_drops : List(Str) }, [SurrealErr(Error)])
+	check = |snapshot, defined| wrapped(surreal_check(snapshot, defined))
 
 	## The steps of `plan`. A removed index, event, function, analyzer,
 	## access or view loses no row, and always runs. A dropped table or
@@ -1485,14 +1475,8 @@ Surreal :: {}.{
 		## Each section as one transaction, for `Session.run!`: all of a
 		## section runs, or none. A statement that fails is a `Server`
 		## error. A plan that needs an edit is a `Migration` error.
-		prepare : Plan, [KeepData, DropData] -> Try(List(Prepared({})), Error)
-		prepare = |Plan.(m), mode| {
-			parts = Migrate.sections(m.p, mode)
-			if parts.any(|part| part.any(|i| i.edit.is_ok())) {
-				return Err(Migration({ name: "", problem: Edit }))
-			}
-			Ok(parts.map(|part| prepared_of(Ok({ statement: statement_of(Str.join_with(part.map(|i| i.line), ";\n")), slots: [], count: part.len(), atomic: Whole, read: |_| Ok({}) }))))
-		}
+		prepare : Plan, [KeepData, DropData] -> Try(List(Prepared({})), [SurrealErr(Error)])
+		prepare = |planned, mode| wrapped(plan_prepare(planned, mode))
 	}
 
 	## A migration file, read for `Session.migrate!`: its name, its text
@@ -1524,8 +1508,8 @@ Surreal :: {}.{
 	## makes each section a transaction, and so is an index on a table
 	## that the same section writes to. A file with `target V3`, for
 	## SurrealDB 3 (0.0.3 and before), is a `Migration` error with `Legacy`.
-	migration : Str, Str -> Try(Migration, Error)
-	migration = |name, text| Migrate.parse(name, text).map_ok(|file| Migration.({ file: file }))
+	migration : Str, Str -> Try(Migration, [SurrealErr(Error)])
+	migration = |name, text| wrapped(Migrate.parse(name, text).map_ok(|file| Migration.({ file: file })))
 
 	## What `Session.migrate!` did: the files it ran, the squashed files
 	## it recorded and did not run, and the records of the history that no
@@ -1566,10 +1550,10 @@ Surreal :: {}.{
 	Totals(p, out) :: Selected(p, out).{
 
 		## The statement, `GROUP ALL`.
-		to_surql : Totals(p, out) -> Try(Str, Error)
+		to_surql : Totals(p, out) -> Try(Str, [SurrealErr(Error)])
 		to_surql = |Totals.(selected)| {
 			Selected.(s) = selected
-			inline_fixed(selected.render(Translate.variable).map_ok(group_all), s.fixed)
+			wrapped(inline_fixed(selected_render(selected, Translate.variable).map_ok(group_all), s.fixed))
 		}
 
 		## As `Selected.prepare`, and the result is the row itself: the
@@ -1582,7 +1566,7 @@ Surreal :: {}.{
 				[one] => Ok(one)
 				more => Err(Wire("`GROUP ALL` returned ${more.len().to_str()} rows instead of one"))
 			}
-			prepared_of(bound_statement(|param| selected.render(param).map_ok(group_all), params).map_ok(|statement| { statement: with_intrinsic(statement, selected), slots: s.slots, count: 1, atomic: No, read }))
+			prepared_of(bound_statement(|param| selected_render(selected, param).map_ok(group_all), params).map_ok(|statement| { statement: with_intrinsic(statement, selected), slots: s.slots, count: 1, atomic: No, read }))
 		}
 
 		## `prepare` of a query that has no parameter.
@@ -1632,7 +1616,7 @@ Surreal :: {}.{
 		query : Started(p, out) -> Query(p, out)
 		query = |Started.(selected)| selected.query()
 
-		to_surql : Started(p, out) -> Try(Str, Error)
+		to_surql : Started(p, out) -> Try(Str, [SurrealErr(Error)])
 		to_surql = |Started.(selected)| selected.to_surql()
 
 		prepare : Started(p, out), p -> Prepared(List(out)) where [p.encoder_for : Encode.Format -> (p, Encode.State -> Try(Encode.State, [])), out.Cbor.Readable]
@@ -1655,7 +1639,7 @@ Surreal :: {}.{
 		query : Limited(p, out) -> Query(p, out)
 		query = |Limited.(selected)| selected.query()
 
-		to_surql : Limited(p, out) -> Try(Str, Error)
+		to_surql : Limited(p, out) -> Try(Str, [SurrealErr(Error)])
 		to_surql = |Limited.(selected)| selected.to_surql()
 
 		prepare : Limited(p, out), p -> Prepared(List(out)) where [p.encoder_for : Encode.Format -> (p, Encode.State -> Try(Encode.State, [])), out.Cbor.Readable]
@@ -1672,8 +1656,8 @@ Surreal :: {}.{
 	Write(p, row) :: { build : (Str -> Str) -> Try(Str, Error), gives : [After, Before], edge : Bool, slots : List(Slot) }.{
 
 		## The statement with a `$name` for each parameter it reads.
-		to_surql : Write(p, row) -> Try(Str, Error)
-		to_surql = |Write.(w)| (w.build)(Translate.variable)
+		to_surql : Write(p, row) -> Try(Str, [SurrealErr(Error)])
+		to_surql = |Write.(w)| wrapped((w.build)(Translate.variable))
 
 		## The statement with a `LET` for each field of the parameter
 		## record, and the type of its result: the rows that the write
@@ -1716,7 +1700,7 @@ Surreal :: {}.{
 		## What a session sends: the text with a `$name` per parameter, and
 		## the value of each as CBOR in the `vars` of the request
 		## (`Ql.cbor`). A value with no CBOR form is an error.
-		request : Statement -> Try(Request, Error)
+		request : Statement -> Try(Request, [SurrealErr(Error)])
 		request = |Statement.(s)| Request.of(if (s.surql.is_empty()) "" else "${s.surql};", s.vars)
 
 		## One block of a script that `check.py` runs: the header line, the
@@ -1729,7 +1713,7 @@ Surreal :: {}.{
 		block : Statement, Str, List(Str) -> Str
 		block = |Statement.(s), header, directives| {
 			named = if (s.intrinsic.is_empty()) [] else ["-- intrinsic: ${Str.join_with(s.intrinsic, ", ")}"]
-			match Statement.(s).request() {
+			match unwrapped(Statement.(s).request()) {
 				Ok(r) => {
 					script = if (s.vars.is_empty() or !header.starts_with("-- query")) [] else ["-- script", Statement.(s).to_script()]
 					Str.join_with(List.concat([header], named).concat(directives).concat(r.vars_lines()).append(r.query()).concat(script), "\n")
@@ -1749,14 +1733,14 @@ Surreal :: {}.{
 	Request :: { query : Str, vars : Cbor.Value, named : List({ name : Str, value : Ql.Value }) }.{
 
 		## The request of this text and these values.
-		of : Str, List({ name : Str, value : Ql.Value }) -> Try(Request, Error)
-		of = |text, named| Ok(Request.({ query: text, vars: Ql.vars(named)?, named }))
+		of : Str, List({ name : Str, value : Ql.Value }) -> Try(Request, [SurrealErr(Error)])
+		of = |text, named| Ok(Request.({ query: text, vars: wrapped(Ql.vars(named))?, named }))
 
 		## A request of the app's own text, with a `$name` for each field of
 		## the parameter record. The names that SurrealDB protects or binds
 		## itself are refused, as by `prepare`.
-		with_vars : Str, p -> Try(Request, Error) where [p.encoder_for : Encode.Format -> (p, Encode.State -> Try(Encode.State, []))]
-		with_vars = |text, params| Request.of(text, lets_of(params)?)
+		with_vars : Str, p -> Try(Request, [SurrealErr(Error)]) where [p.encoder_for : Encode.Format -> (p, Encode.State -> Try(Encode.State, []))]
+		with_vars = |text, params| Request.of(text, wrapped(lets_of(params))?)
 
 		## The text, with a `$name` for each value.
 		query : Request -> Str
@@ -1825,39 +1809,31 @@ Surreal :: {}.{
 		## with no SurrealQL form, or a captured value with no SurrealQL
 		## value. `session.run!(q)` gives the same error as its result; this
 		## gives it before a session, for `?` or `match`.
-		checked : Prepared(out) -> Try(Prepared(out), Error)
-		checked = |prepared| {
-			_ = resolved(ready_of(prepared)?)?
-			Ok(prepared)
-		}
+		checked : Prepared(out) -> Try(Prepared(out), [SurrealErr(Error)])
+		checked = |prepared| wrapped(prepared_checked(prepared))
 
 		## The statement, for a script or a `check.py` block: in a
 		## transaction, between `BEGIN` and `COMMIT`, with a var for each
 		## parameter and each captured value.
-		statement : Prepared(out) -> Try(Statement, Error)
-		statement = |prepared| prepared_statement(prepared)
+		statement : Prepared(out) -> Try(Statement, [SurrealErr(Error)])
+		statement = |prepared| wrapped(prepared_statement(prepared))
 
 		## The `query` request: the statements, with a `$name` for each
 		## parameter and each captured value, and their values as CBOR
 		## `vars`. Its `to_script` is the readable form with `LET` lines.
-		request : Prepared(out) -> Try(Request, Error)
-		request = |prepared| prepared_request(prepared)
+		request : Prepared(out) -> Try(Request, [SurrealErr(Error)])
+		request = |prepared| wrapped(prepared_request(prepared))
 
 		## The reply to `request`, read as `out`. A request that the server refused, or a statement that
 		## failed, is a `Server` error, by its kind; a unique index is an
 		## `Index`, since no schema is known here (`Session.run!` reads it
 		## as the session knows it). Pure.
-		result : Prepared(out), List(U8) -> Try(out, Error)
+		result : Prepared(out), List(U8) -> Try(out, [SurrealErr(Error)])
 		result = |prepared, bytes| prepared.result_in(bytes, [])
 
 		## `result`, with the unique indexes of a schema (`Schema.unique_indexes`).
-		result_in : Prepared(out), List(U8), List(Schema.Known) -> Try(out, Error)
-		result_in = |prepared, bytes, indexes| {
-			ready = ready_of(prepared)?
-			_ = ready_statement(ready)?
-			outcomes = query_outcomes(bytes, ready_size(ready), indexes)?
-			read_all(ready, outcomes)
-		}
+		result_in : Prepared(out), List(U8), List(Schema.Known) -> Try(out, [SurrealErr(Error)])
+		result_in = |prepared, bytes, indexes| wrapped(prepared_result_in(prepared, bytes, indexes))
 
 		## This statement, then the other, in one request: the vars of
 		## both, which must give a name one value, then the statements of
@@ -1869,7 +1845,7 @@ Surreal :: {}.{
 		## refused is the error of the whole. `Transaction` runs them all or
 		## none. A statement that cannot be built makes the whole hold its
 		## error, the first one's first.
-		then : Prepared(a), Prepared(b) -> Prepared((Try(a, Error), Try(b, Error)))
+		then : Prepared(a), Prepared(b) -> Prepared((Try(a, [SurrealErr(Error)]), Try(b, [SurrealErr(Error)])))
 		then = |first, second| Prepared.(Code.Bound.of(Box.box(then_ready(ready_of(first), ready_of(second)))))
 
 		## The prepared statement as the first of a transaction, which
@@ -1985,32 +1961,32 @@ Surreal :: {}.{
 		## A value of any type from CBOR bytes of the server, such as a
 		## reply of `query!`. The type is the caller's: a value that does
 		## not fit it is a `Decode` error.
-		decode : List(U8) -> Try(a, Error) where [a.Cbor.Readable]
-		decode = |bytes| read_cbor(bytes)
+		decode : List(U8) -> Try(a, [SurrealErr(Error)]) where [a.Cbor.Readable]
+		decode = |bytes| wrapped(read_cbor(bytes))
 
 		## One `query` request with this text, which no type checks, and
 		## its reply, not read: the bytes that `result` and `decode` read.
 		## The other frames that come before the reply go into the inbox.
-		query! : Session, Str => Try({ session : Session, reply : List(U8) }, Error)
+		query! : Session, Str => Try({ session : Session, reply : List(U8) }, [SurrealErr(Error)])
 		query! = |session, text| {
 			Session.(s) = session
-			sent = post_request!(session, Cbor.encode(Rpc.query(s.next_id, text, Cbor.Value.Map(Cbor.ValueMap.empty()))))?
-			reply_for!(sent, s.next_id)
+			sent = wrapped(post_request!(session, Cbor.encode(Rpc.query(s.next_id, text, Cbor.Value.Map(Cbor.ValueMap.empty())))))?
+			wrapped(reply_for!(sent, s.next_id))
 		}
 
 		## `query!` of a request with vars: `Prepared.request`, or the app's
 		## own text with a parameter record (`Request.with_vars`).
-		send! : Session, Request => Try({ session : Session, reply : List(U8) }, Error)
+		send! : Session, Request => Try({ session : Session, reply : List(U8) }, [SurrealErr(Error)])
 		send! = |session, request| {
 			Session.(s) = session
-			sent = post_request!(session, Cbor.encode(Rpc.query(s.next_id, request.query(), request.vars())))?
-			reply_for!(sent, s.next_id)
+			sent = wrapped(post_request!(session, Cbor.encode(Rpc.query(s.next_id, request.query(), request.vars()))))?
+			wrapped(reply_for!(sent, s.next_id))
 		}
 
 		## A reply of `query!` to the request of `prepared`, read as
 		## `Session.run!` reads it: the result of `prepared`, against the
 		## schema the session knows. Pure.
-		result : Session, Prepared(out), List(U8) -> Try(out, Error)
+		result : Session, Prepared(out), List(U8) -> Try(out, [SurrealErr(Error)])
 		result = |Session.(s), prepared, bytes| prepared.result_in(bytes, s.known)
 	}
 
@@ -2142,7 +2118,7 @@ Surreal :: {}.{
 	Watch(out) :: Code.Bound(Box(Try({ lets : List({ name : Str, value : Ql.Value }), slots : List(Bind), lives : List({ role : Role, surql : Str }), snapshot : Str }, Error))).{
 
 		## The watch, or why it cannot be built, as `Prepared.checked`.
-		checked : Watch(out) -> Try(Watch(out), Error)
+		checked : Watch(out) -> Try(Watch(out), [SurrealErr(Error)])
 		checked = |watch| {
 			_ = watch.request()?
 			Ok(watch)
@@ -2155,21 +2131,21 @@ Surreal :: {}.{
 		## `Updated`). The server fixes the value of each var when the
 		## `LIVE` starts (verified: a later request or a session parameter
 		## of the same name does not change it).
-		request : Watch(out) -> Try(Request, Error)
+		request : Watch(out) -> Try(Request, [SurrealErr(Error)])
 		request = |watch| {
-			w = watch_of(watch)?
+			w = wrapped(watch_of(watch))?
 			lines = w.lives.map(|l| "${l.surql};").append(w.snapshot)
-			statement = resolved({ statement: Statement.({ surql: Str.join_with(lines, "\n"), vars: w.lets, inlined: "", intrinsic: [], fixed: [] }), slots: w.slots, count: 0, atomic: No, read: |_| Ok({}) })?
+			statement = wrapped(resolved({ statement: Statement.({ surql: Str.join_with(lines, "\n"), vars: w.lets, inlined: "", intrinsic: [], fixed: [] }), slots: w.slots, count: 0, atomic: No, read: |_| Ok({}) }))?
 			statement.request()
 		}
 
 		## A `-- live:` block for `check.py`. `directives` hold the
 		## `-- snapshot:` and the `-- roc:` literals.
-		block : Watch(out), Str, List(Str), List(Statement) -> Try(Str, Error)
+		block : Watch(out), Str, List(Str), List(Statement) -> Try(Str, [SurrealErr(Error)])
 		block = |watch, header, directives, writes| {
-			w = watch_of(watch)?
+			w = wrapped(watch_of(watch))?
 			roles = w.lives.map(|l| role_name(l.role))
-			Ok(live_block(header, roles, directives, watch.request(), writes))
+			Ok(live_block(header, roles, directives, unwrapped(watch.request()), writes))
 		}
 
 		## Sort one notice into the changes of the result, by whether its
@@ -2210,134 +2186,59 @@ Surreal :: {}.{
 		## of each `LIVE` and its role, and the view of the snapshot. A
 		## statement that failed is a `Server` error with its message.
 		## `Session.live!` reads it.
-		start : Watch(out), List(U8) -> Try({ live : Live(out), view : View(out) }, Error) where [out.Cbor.Readable]
-		start = |watch, bytes| {
-			w = watch_of(watch)?
-			results = query_results(bytes, w.lives.len() + 1, [])?
-			ids = results.take_first(w.lives.len()).map_try(uuid_of)?
-			lives = List.map2(w.lives, ids, |l, id| { id, role: l.role })
-			entries : List({ ref : Ref, row : Cbor.Value })
-			entries = read_cbor(Cbor.encode(results.last() ?? Cbor.Value.Null))?
-			snapshot = entries.map_try(|entry| row_of(entry.row).map_ok(|row| { ref: entry.ref, row }))?
-			start_view = View.of_rows(snapshot)
-			Ok({ live: Live.({ watch, lives, members: start_view.members() }), view: start_view })
-		}
+		start : Watch(out), List(U8) -> Try({ live : Live(out), view : View(out) }, [SurrealErr(Error)]) where [out.Cbor.Readable]
+		start = |watch, bytes| wrapped(watch_start(watch, bytes))
 
 		## One message of the session, read. A message of one of `lives`
 		## is `Mine`, with the notices of its payload: one of the row
 		## statement and of an edge statement, one for each row that a
 		## `Read` statement gives, none when it gives none. Pure.
-		notice : Watch(out), Lives, List(U8) -> Try(Frame(List(Notice(out))), Error) where [out.Cbor.Readable]
-		notice = |_watch, lives, bytes| match message_of(lives, bytes)? {
-			Mine({ action, role: Node }) => {
-				read : { result : { record : Ref, result : { row : Cbor.Value, now : Bool } } }
-				read = read_cbor(bytes)?
-				row = row_of(read.result.result.row)?
-				Ok(Mine([{ action, role: Node, ref: read.result.record, row: Ok(row), now: read.result.result.now }]))
-			}
-			Mine({ action, role: Edge }) => {
-				read : { result : { result : { ref : Ref, node : Try({ row : Cbor.Value, now : Bool }, [Missing]) } } }
-				read = read_cbor(bytes)?
-				payload = read.result.result
-				match payload.node {
-					Ok(node) => Ok(Mine([{ action, role: Edge, ref: payload.ref, row: Ok(row_of(node.row)?), now: node.now }]))
-					Err(Missing) => Ok(Mine([{ action, role: Edge, ref: payload.ref, row: Err(Gone), now: Bool.False }]))
-				}
-			}
-			Mine({ action, role: Read }) => {
-				read : { result : { result : List({ ref : Ref, row : Cbor.Value, now : Bool }) } }
-				read = read_cbor(bytes)?
-				notices = read.result.result.map_try(|r| Ok({ action, role: Read, ref: r.ref, row: Ok(row_of(r.row)?), now: r.now }))?
-				Ok(Mine(notices))
-			}
-			Other => Ok(Other)
-			Killed(id) => Ok(Killed(id))
-			Reply(r) => Ok(Reply(r))
-			ReplyError(r) => Ok(ReplyError(r))
-		}
+		notice : Watch(out), Lives, List(U8) -> Try(Frame(List(Notice(out))), [SurrealErr(Error)]) where [out.Cbor.Readable]
+		notice = |watch, lives, bytes| wrapped(watch_notice(watch, lives, bytes))
 
 	}
 
 	## A raw live query (`Selected.live_raw`): one `LIVE SELECT`, with a var
 	## for each parameter. It has no snapshot.
 	RawWatch(out) :: { lets : List({ name : Str, value : Ql.Value }), live : Str }.{
-		request : RawWatch(out) -> Try(Request, Error)
+		request : RawWatch(out) -> Try(Request, [SurrealErr(Error)])
 		request = |RawWatch.(w)| Request.of("${w.live};", w.lets)
 
 		## A `-- live:` block for `check.py`, with the `-- roc:` literal of
 		## `Mirror.events_literal` in `directives`.
 		block : RawWatch(out), Str, List(Str), List(Statement) -> Str
-		block = |watch, header, directives, writes| live_block(header, ["raw"], directives, watch.request(), writes)
+		block = |watch, header, directives, writes| live_block(header, ["raw"], directives, unwrapped(watch.request()), writes)
 
 		## The reply to `request`, read: the watch that runs, with the uuid
 		## of the `LIVE`. There is no snapshot, so the view is `{}`.
-		start : RawWatch(out), List(U8) -> Try({ live : RawLive(out), view : {} }, Error)
-		start = |RawWatch.(w), bytes| {
-			results = query_results(bytes, 1, [])?
-			id = uuid_of(results.last() ?? Cbor.Value.Null)?
-			Ok({ live: RawLive.({ watch: RawWatch.(w), lives: [{ id, role: Node }] }), view: {} })
-		}
+		start : RawWatch(out), List(U8) -> Try({ live : RawLive(out), view : {} }, [SurrealErr(Error)])
+		start = |raw_watch, bytes| wrapped(raw_watch_start(raw_watch, bytes))
 
 		## One message of the session, read: an event of the `LIVE` of
 		## `lives` is `Mine`. Pure.
-		event : RawWatch(out), Lives, List(U8) -> Try(Frame(Event(out)), Error) where [out.Cbor.Readable]
-		event = |_watch, lives, bytes| match message_of(lives, bytes)? {
-			Mine({ action, .. }) => {
-				read : { result : { record : Ref, result : Cbor.Value } }
-				read = read_cbor(bytes)?
-				ref = read.result.record
-				row = row_of(read.result.result)?
-				Ok(
-					Mine(
-						match action {
-							Create => Created(ref, row)
-							Update => Updated(ref, row)
-							Delete => Deleted(ref, row)
-						},
-					),
-				)
-			}
-			Other => Ok(Other)
-			Killed(id) => Ok(Killed(id))
-			Reply(r) => Ok(Reply(r))
-			ReplyError(r) => Ok(ReplyError(r))
-		}
+		event : RawWatch(out), Lives, List(U8) -> Try(Frame(Event(out)), [SurrealErr(Error)]) where [out.Cbor.Readable]
+		event = |watch, lives, bytes| wrapped(raw_watch_event(watch, lives, bytes))
 	}
 
 	## A live query of patches of the stored rows (`Query.live_diff`): one
 	## `LIVE SELECT DIFF`, with a var for each parameter.
 	DiffWatch(row) :: { lets : List({ name : Str, value : Ql.Value }), live : Str }.{
-		request : DiffWatch(row) -> Try(Request, Error)
+		request : DiffWatch(row) -> Try(Request, [SurrealErr(Error)])
 		request = |DiffWatch.(w)| Request.of("${w.live};", w.lets)
 
 		block : DiffWatch(row), Str, List(Str), List(Statement) -> Str
-		block = |watch, header, directives, writes| live_block(header, ["diff"], directives, watch.request(), writes)
+		block = |watch, header, directives, writes| live_block(header, ["diff"], directives, unwrapped(watch.request()), writes)
 
 		## The reply to `request`, read: the watch that runs, with the uuid
 		## of the `LIVE`, and an empty view that its patches fill
 		## (`DiffView.apply`).
-		start : DiffWatch(row), List(U8) -> Try({ live : DiffLive(row), view : DiffView(row) }, Error)
-		start = |DiffWatch.(w), bytes| {
-			results = query_results(bytes, 1, [])?
-			id = uuid_of(results.last() ?? Cbor.Value.Null)?
-			Ok({ live: DiffLive.({ watch: DiffWatch.(w), lives: [{ id, role: Node }] }), view: DiffView.empty({}) })
-		}
+		start : DiffWatch(row), List(U8) -> Try({ live : DiffLive(row), view : DiffView(row) }, [SurrealErr(Error)])
+		start = |diff_watch, bytes| wrapped(diff_watch_start(diff_watch, bytes))
 
 		## One message of the session, read: a patch of the `LIVE` of
 		## `lives` is `Mine`. Pure.
-		patch : DiffWatch(row), Lives, List(U8) -> Try(Frame(Patch(row)), Error)
-		patch = |_watch, lives, bytes| match message_of(lives, bytes)? {
-			Mine({ action, .. }) => {
-				read : { result : { record : Ref, result : List({ op : Str, path : Str, value : Try(Cbor.Value, [Missing]) }) } }
-				read = read_cbor(bytes)?
-				ops = read.result.result.map_try(Diff.op_of).map_err(|BadOp(why)| Wire("a patch with ${why}"))?
-				Ok(Mine(Patch.({ ref: read.result.record, action, ops })))
-			}
-			Other => Ok(Other)
-			Killed(id) => Ok(Killed(id))
-			Reply(r) => Ok(Reply(r))
-			ReplyError(r) => Ok(ReplyError(r))
-		}
+		patch : DiffWatch(row), Lives, List(U8) -> Try(Frame(Patch(row)), [SurrealErr(Error)])
+		patch = |watch, lives, bytes| wrapped(diff_watch_patch(watch, lives, bytes))
 	}
 
 	## One op of a `live_diff` patch (see `Diff.Op`).
@@ -2379,8 +2280,8 @@ Surreal :: {}.{
 		}
 
 		## Every stored row, read as `row`.
-		rows : DiffView(row) -> Try(List(row), Error) where [row.Cbor.Readable]
-		rows = |DiffView.(stored_rows)| stored_rows.values().map_try(|one| row_of(keyed(one)))
+		rows : DiffView(row) -> Try(List(row), [SurrealErr(Error)]) where [row.Cbor.Readable]
+		rows = |DiffView.(stored_rows)| wrapped(stored_rows.values().map_try(|one| row_of(keyed(one))))
 
 		refs : DiffView(row) -> List(Ref)
 		refs = |DiffView.(stored_rows)| stored_rows.keys()
@@ -2514,21 +2415,15 @@ Surreal :: {}.{
 
 		## The key of a message: the id of a reply, or the uuid of the live
 		## query of a notice, and whether it is `KILLED`.
-		key_of : List(U8) -> Try([Reply(U64), Notice({ live : Uuid, killed : Bool })], Error)
-		key_of = |bytes| message_key(bytes)
+		key_of : List(U8) -> Try([Reply(U64), Notice({ live : Uuid, killed : Bool })], [SurrealErr(Error)])
+		key_of = |bytes| wrapped(message_key(bytes))
 		empty : {} -> Inbox
 		empty = |_| Inbox.({ replies: Dict.empty(), notices: [], watched: Set.empty(), early: Idle })
 
 		## One message, sorted by its key (`key_of`). A message
 		## whose key does not read is a `Wire` error.
-		accept : Inbox, List(U8) -> Try(Inbox, Error)
-		accept = |inbox, bytes| {
-			Inbox.(i) = inbox
-			match message_key(bytes)? {
-				Reply(id) => Ok(Inbox.({ ..i, replies: i.replies.insert(id, bytes) }))
-				Notice({ live, killed }) => Ok(inbox.keep({ live, killed, bytes }))
-			}
-		}
+		accept : Inbox, List(U8) -> Try(Inbox, [SurrealErr(Error)])
+		accept = |inbox, bytes| wrapped(inbox_accept(inbox, bytes))
 
 		## A notice, queued when its uuid is watched, held while a watch
 		## starts, else dropped. `KILLED` ends the watch of its uuid.
@@ -2616,8 +2511,8 @@ Surreal :: {}.{
 		## the changes of a notice of the watch and the watch after it,
 		## `Skip` for a notice that changes nothing and any other message,
 		## and `Ended` for its `KILLED`. Pure.
-		receive : Live(out), List(U8) -> Try([Got({ item : List(Change(out)), live : Live(out) }), Skip(Live(out)), Ended], Error) where [out.Cbor.Readable]
-		receive = |Live.(l), bytes| match changes_of(l.watch, l.lives, l.members, bytes)? {
+		receive : Live(out), List(U8) -> Try([Got({ item : List(Change(out)), live : Live(out) }), Skip(Live(out)), Ended], [SurrealErr(Error)]) where [out.Cbor.Readable]
+		receive = |Live.(l), bytes| match wrapped(changes_of(l.watch, l.lives, l.members, bytes))? {
 			Changed(c) if c.changes.is_empty() => Ok(Skip(Live.({ ..l, members: c.members })))
 			Changed(c) => Ok(Got({ item: c.changes, live: Live.({ ..l, members: c.members }) }))
 			Ended => Ok(Ended)
@@ -2632,7 +2527,7 @@ Surreal :: {}.{
 		## One message of the session, read (`RawWatch.event`): `Got` with
 		## an event of the watch, `Skip` for any other message, `Ended`
 		## for its `KILLED`. Pure.
-		receive : RawLive(out), List(U8) -> Try([Got({ item : Event(out), live : RawLive(out) }), Skip(RawLive(out)), Ended], Error) where [out.Cbor.Readable]
+		receive : RawLive(out), List(U8) -> Try([Got({ item : Event(out), live : RawLive(out) }), Skip(RawLive(out)), Ended], [SurrealErr(Error)]) where [out.Cbor.Readable]
 		receive = |RawLive.(l), bytes| match l.watch.event(l.lives, bytes)? {
 			Mine(event) => Ok(Got({ item: event, live: RawLive.(l) }))
 			Killed(id) if l.lives.any(|one| one.id == id) => Ok(Ended)
@@ -2648,7 +2543,7 @@ Surreal :: {}.{
 		## One message of the session, read (`DiffWatch.patch`): `Got`
 		## with a patch of the watch, `Skip` for any other message,
 		## `Ended` for its `KILLED`. Pure.
-		receive : DiffLive(row), List(U8) -> Try([Got({ item : Patch(row), live : DiffLive(row) }), Skip(DiffLive(row)), Ended], Error)
+		receive : DiffLive(row), List(U8) -> Try([Got({ item : Patch(row), live : DiffLive(row) }), Skip(DiffLive(row)), Ended], [SurrealErr(Error)])
 		receive = |DiffLive.(l), bytes| match l.watch.patch(l.lives, bytes)? {
 			Mine(patch) => Ok(Got({ item: patch, live: DiffLive.(l) }))
 			Killed(id) if l.lives.any(|one| one.id == id) => Ok(Ended)
@@ -2689,26 +2584,8 @@ Surreal :: {}.{
 		## token, which holds its namespace and database. A refused
 		## signup, signin or token is `Server(Denied(message))` (see
 		## `login_error`).
-		open! : Transport, Login => Try(Session, Error)
-		open! = |Transport.(t), login| {
-			connection = (t.connect!)({})?
-			match login {
-				Root(root) => {
-					auth = { who: Basic({ user: root.user, pass: root.pass }), scope: Scope({ ns: root.ns, db: root.db }) }
-					opened = Session.({ connection, next_id: 1, inbox: Inbox.empty({}), known: [], auth })
-					signed = ask!(opened, Cbor.encode(Rpc.signin(1, { user: root.user, pass: root.pass })))?
-					ask!(signed, Cbor.encode(Rpc.use_db(2, root.ns, root.db)))
-				}
-				SignUp(r) => record_login!(connection, "signup", r)
-				SignIn(r) => record_login!(connection, "signin", r)
-				Token(bearer) => {
-					opened = Session.({ connection, next_id: 1, inbox: Inbox.empty({}), known: [], auth: { who: Anonymous, scope: FromToken } })
-					checked = answer!(opened, Cbor.encode(Rpc.authenticate(1, bearer))).map_err(login_error)?
-					Session.(c) = checked.session
-					Ok(Session.({ ..c, auth: { who: Bearer(bearer), scope: FromToken } }))
-				}
-			}
-		}
+		open! : Transport, Login => Try(Session, [SurrealErr(Error)])
+		open! = |transport, login| wrapped(session_open!(transport, login))
 
 		## The token of a session of a record user or of a token: what
 		## `signup` or `signin` gave, which a later session opens with
@@ -2724,10 +2601,10 @@ Surreal :: {}.{
 		## valid until it expires: SurrealDB keeps no list of the tokens
 		## it gave, so a session can open with it again (verified on 3.3.4).
 		## Over HTTP the session sends no credentials after it.
-		invalidate! : Session => Try(Session, Error)
+		invalidate! : Session => Try(Session, [SurrealErr(Error)])
 		invalidate! = |session| {
 			Session.(before) = session
-			Session.(s) = ask!(session, Cbor.encode(Rpc.invalidate(before.next_id)))?
+			Session.(s) = wrapped(ask!(session, Cbor.encode(Rpc.invalidate(before.next_id))))?
 			Ok(Session.({ ..s, auth: { ..s.auth, who: Anonymous } }))
 		}
 
@@ -2752,9 +2629,10 @@ Surreal :: {}.{
 		## the view it starts from: the snapshot of a `Watch`, an empty
 		## `DiffView`, `{}` of a raw watch. A notice that comes before the
 		## reply stays in the inbox. `next!` reads what the watch gives.
-		live! : Session, watch => Try({ session : Session, live : live, view : view }, Error) where [watch.request : watch -> Try(Request, Error), watch.start : watch, List(U8) -> Try({ live : live, view : view }, Error), live.lives : live -> Lives]
+		live! : Session, watch => Try({ session : Session, live : live, view : view }, [SurrealErr(Error)]) where [watch.request : watch -> Try(Request, [SurrealErr(Error)]), watch.start : watch, List(U8) -> Try({ live : live, view : view }, [SurrealErr(Error)]), live.lives : live -> Lives]
 		live! = |session, watch| {
-			got = start!(session, watch.request()?)?
+			request = watch.request()?
+			got = wrapped(start!(session, request))?
 			started = watch.start(got.reply)?
 			Ok({ session: with_watch(got.session, started.live.lives()), live: started.live, view: started.view })
 		}
@@ -2765,9 +2643,9 @@ Surreal :: {}.{
 		## any, a `RawLive` an event, a `DiffLive` a patch. `Ended` when
 		## the watch was killed; `Unread` when a notice does not read, and
 		## the watch goes on after it.
-		next! : Session, live => Try({ session : Session, live : live, next : [Got(item), Ended, Unread(Error)] }, Error) where [live.lives : live -> Lives, live.receive : live, List(U8) -> Try([Got({ item : item, live : live }), Skip(live), Ended], Error)]
+		next! : Session, live => Try({ session : Session, live : live, next : [Got(item), Ended, Unread(Error)] }, [SurrealErr(Error)]) where [live.lives : live -> Lives, live.receive : live, List(U8) -> Try([Got({ item : item, live : live }), Skip(live), Ended], [SurrealErr(Error)])]
 		next! = |session, live| {
-			got = notice_for!(session, live.lives())?
+			got = wrapped(notice_for!(session, live.lives()))?
 			match got.notice {
 				Ended => Ok({ session: got.session, live, next: Ended })
 				Notice(bytes) =>
@@ -2775,7 +2653,7 @@ Surreal :: {}.{
 						Ok(Got(g)) => Ok({ session: got.session, live: g.live, next: Got(g.item) })
 						Ok(Skip(later)) => Session.next!(got.session, later)
 						Ok(Ended) => Ok({ session: got.session, live, next: Ended })
-						Err(e) => Ok({ session: got.session, live, next: Unread(e) })
+						Err(SurrealErr(e)) => Ok({ session: got.session, live, next: Unread(e) })
 					}
 			}
 		}
@@ -2791,10 +2669,10 @@ Surreal :: {}.{
 		## A session whose transport has no `receive_within!` (a session
 		## over HTTP, or `Transport.websocket`) is an `Unsupported` error,
 		## before anything is read.
-		next_within! : Session, live, U64 => Try({ session : Session, live : live, next : [Got(item), Ended, Unread(Error), TimedOut] }, Error) where [live.lives : live -> Lives, live.receive : live, List(U8) -> Try([Got({ item : item, live : live }), Skip(live), Ended], Error)]
+		next_within! : Session, live, U64 => Try({ session : Session, live : live, next : [Got(item), Ended, Unread(Error), TimedOut] }, [SurrealErr(Error)]) where [live.lives : live -> Lives, live.receive : live, List(U8) -> Try([Got({ item : item, live : live }), Skip(live), Ended], [SurrealErr(Error)])]
 		next_within! = |session, live, ms| {
-			_ = within_of(session)?
-			got = notice_within!(session, live.lives(), ms)?
+			_ = wrapped(within_of(session))?
+			got = wrapped(notice_within!(session, live.lives(), ms))?
 			match got.notice {
 				Ended => Ok({ session: got.session, live, next: Ended })
 				TimedOut => Ok({ session: got.session, live, next: TimedOut })
@@ -2803,7 +2681,7 @@ Surreal :: {}.{
 						Ok(Got(g)) => Ok({ session: got.session, live: g.live, next: Got(g.item) })
 						Ok(Skip(later)) => Session.next_within!(got.session, later, ms)
 						Ok(Ended) => Ok({ session: got.session, live, next: Ended })
-						Err(e) => Ok({ session: got.session, live, next: Unread(e) })
+						Err(SurrealErr(e)) => Ok({ session: got.session, live, next: Unread(e) })
 					}
 			}
 		}
@@ -2813,7 +2691,7 @@ Surreal :: {}.{
 		## on with them. A notice that does not read is an error in the
 		## stream, and the stream goes on; a read that fails ends it after
 		## its error. It ends when the watch ends.
-		stream : Session, live -> Stream(Try({ item : item, session : Session, live : live }, Error)) where [live.lives : live -> Lives, live.receive : live, List(U8) -> Try([Got({ item : item, live : live }), Skip(live), Ended], Error)]
+		stream : Session, live -> Stream(Try({ item : item, session : Session, live : live }, [SurrealErr(Error)])) where [live.lives : live -> Lives, live.receive : live, List(U8) -> Try([Got({ item : item, live : live }), Skip(live), Ended], [SurrealErr(Error)])]
 		stream = |session, live| Stream.custom({ session, live, open: Bool.True }, Err(Unknown), stream_step!)
 
 		## Sends a prepared statement, and does not wait for its reply: the
@@ -2822,12 +2700,12 @@ Surreal :: {}.{
 		## needs another goes in one request (`Prepared.then`). A statement
 		## that cannot be built (`Prepared.checked`) is not sent: its ticket
 		## holds the error, and `await!` gives it.
-		send! : Session, Prepared(out) => Try({ session : Session, ticket : Ticket(out) }, Error)
+		send! : Session, Prepared(out) => Try({ session : Session, ticket : Ticket(out) }, [SurrealErr(Error)])
 		send! = |session, prepared| {
 			Session.(s) = session
-			match prepared.request() {
+			match prepared_request(prepared) {
 				Ok(request) => {
-					sent = post_request!(session, Cbor.encode(Rpc.query(s.next_id, request.query(), request.vars())))?
+					sent = wrapped(post_request!(session, Cbor.encode(Rpc.query(s.next_id, request.query(), request.vars()))))?
 					Ok({ session: sent, ticket: Ticket.({ id: Ok(s.next_id) }) })
 				}
 				Err(e) => Ok({ session, ticket: Ticket.({ id: Err(e) }) })
@@ -2839,23 +2717,23 @@ Surreal :: {}.{
 		## goes into the inbox. The result is the rows, or the error of the
 		## read (`Transport`, `Wire`), of the server (`Server`) or of the
 		## rows (`Decode`). After an error of the read it is this session.
-		await! : Session, Ticket(out), Prepared(out) => { session : Session, result : Try(out, Error) }
+		await! : Session, Ticket(out), Prepared(out) => { session : Session, result : Try(out, [SurrealErr(Error)]) }
 		await! = |session, Ticket.(t), prepared| {
 			Session.(s) = session
 			match t.id {
 				Ok(id) =>
 					match reply_for!(session, id) {
 						Ok(got) => { session: got.session, result: prepared.result_in(got.reply, s.known) }
-						Err(e) => { session, result: Err(e) }
+						Err(e) => { session, result: Err(SurrealErr(e)) }
 					}
-				Err(e) => { session, result: Err(e) }
+				Err(e) => { session, result: Err(SurrealErr(e)) }
 			}
 		}
 
 		## Runs a prepared statement, and reads its reply as the type of its
 		## result: `send!`, then `await!`. A send that fails is the error of
 		## the result, with this session.
-		run! : Session, Prepared(out) => { session : Session, result : Try(out, Error) }
+		run! : Session, Prepared(out) => { session : Session, result : Try(out, [SurrealErr(Error)]) }
 		run! = |session, prepared| match Session.send!(session, prepared) {
 			Ok(sent) => Session.await!(sent.session, sent.ticket, prepared)
 			Err(e) => { session, result: Err(e) }
@@ -2876,51 +2754,17 @@ Surreal :: {}.{
 		## errors, and nothing runs. So is a database below compatibility
 		## level 4 (`Level`): a SurrealDB 3 datastore that was upgraded to
 		## SurrealDB 4 stays at level 3 until `ALTER DATABASE COMPATIBILITY 4`.
-		migrate! : Session, List(Migration) => Try({ session : Session, applied : Applied }, Error)
-		migrate! = |session, migrations| {
-			files = migrations.map(|Migration.(m)| m.file)
-			start = migration_state!(session)?
-			decided = Migrate.decide(start.history, files, start.level)?
-			var $session = start.session
-			var $ran = []
-			var $adopted = []
-			for action in decided.actions {
-				match action {
-					Run(r) =>
-						match files.find_first(|f| f.name == r.name) {
-							Ok(file) => {
-								done = run_sections!($session, file, r.from)?
-								$session = done.session
-								if done.mine {
-									$ran = $ran.append(r.name)
-								}
-							}
-							Err(_) => {}
-						}
-					Adopt(name) =>
-						match files.find_first(|f| f.name == name) {
-							Ok(file) => {
-								done = adopt_file!($session, file)?
-								$session = done.session
-								if done.mine {
-									$adopted = $adopted.append(name)
-								}
-							}
-							Err(_) => {}
-						}
-				}
-			}
-			Ok({ session: $session, applied: { ran: $ran, adopted: $adopted, ahead: decided.ahead } })
-		}
+		migrate! : Session, List(Migration) => Try({ session : Session, applied : Applied }, [SurrealErr(Error)])
+		migrate! = |session, migrations| wrapped(session_migrate!(session, migrations))
 
 		## Ends the live queries of a watch with the RPC method `kill`. Their
 		## queued notices are dropped, and so is a notice of them that comes
 		## later, `KILLED` too. The notices of other watches stay.
-		kill! : Session, Lives => Try(Session, Error)
+		kill! : Session, Lives => Try(Session, [SurrealErr(Error)])
 		kill! = |session, lives| {
 			Session.(s) = session
-			_ = push_of(session)?
-			kill_each!(Session.({ ..s, inbox: s.inbox.unwatch(lives) }), lives)
+			_ = wrapped(push_of(session))?
+			wrapped(kill_each!(Session.({ ..s, inbox: s.inbox.unwatch(lives) }), lives))
 		}
 	}
 
@@ -2933,8 +2777,8 @@ Surreal :: {}.{
 
 		## A Roc value as a SurrealQL literal: the reference result of a query,
 		## which `check.py` compares with what the database returns.
-		literal : a -> Try(Str, Error) where [a.encoder_for : Encode.Format -> (a, Encode.State -> Try(Encode.State, []))]
-		literal = |value| Encode.value_of(value).map_ok(Ql.literal)
+		literal : a -> Try(Str, [SurrealErr(Error)]) where [a.encoder_for : Encode.Format -> (a, Encode.State -> Try(Encode.State, []))]
+		literal = |value| wrapped(Encode.value_of(value).map_ok(Ql.literal))
 
 		## A `-- same:` block for `check.py`: the value as the var `$v`
 		## (`-- vars:`, the hex of the CBOR map that a request sends) and as
@@ -2954,16 +2798,16 @@ Surreal :: {}.{
 
 		## The expected notices of a `-- live:` block, one list for each write,
 		## as the `-- roc:` literal that `check.py` compares.
-		notices_literal : List(List(Notice(out))) -> Try(Str, Error) where [out.encoder_for : Encode.Format -> (out, Encode.State -> Try(Encode.State, []))]
+		notices_literal : List(List(Notice(out))) -> Try(Str, [SurrealErr(Error)]) where [out.encoder_for : Encode.Format -> (out, Encode.State -> Try(Encode.State, []))]
 		notices_literal = |writes| {
-			lists = writes.map_try(|each| each.map_try(notice_value).map_ok(|values| Ql.Value.Array(values)))?
+			lists = wrapped(writes.map_try(|each| each.map_try(notice_value).map_ok(|values| Ql.Value.Array(values))))?
 			Ok(Ql.literal(Ql.Value.Array(lists)))
 		}
 
 		## The same for the events of `live_raw`.
-		events_literal : List(List(Event(out))) -> Try(Str, Error) where [out.encoder_for : Encode.Format -> (out, Encode.State -> Try(Encode.State, []))]
+		events_literal : List(List(Event(out))) -> Try(Str, [SurrealErr(Error)]) where [out.encoder_for : Encode.Format -> (out, Encode.State -> Try(Encode.State, []))]
 		events_literal = |writes| {
-			lists = writes.map_try(|each| each.map_try(event_value).map_ok(|values| Ql.Value.Array(values)))?
+			lists = wrapped(writes.map_try(|each| each.map_try(event_value).map_ok(|values| Ql.Value.Array(values))))?
 			Ok(Ql.literal(Ql.Value.Array(lists)))
 		}
 
@@ -2987,34 +2831,16 @@ Surreal :: {}.{
 		## | `Create(r)` | `keep(r)` | true |
 		## | `Replace(a, b)` | `keep(a)` or `keep(b)`, and `a` and `b` differ | `keep(b)` |
 		## | `Delete(r)` | `keep(r)` | true: the payload reads the old row |
-		notices : Table(row), Edit(row), (row -> Bool), (row -> out) -> Try(List(Notice(out)), Error) where [row.encoder_for : Encode.Format -> (row, Encode.State -> Try(Encode.State, []))]
-		notices = |Table.(t), change, keep, show| match change {
-			Create(row) => Ok(if (keep(row)) [{ action: Create, role: Node, ref: ref_of(t, row)?, row: Ok(show(row)), now: Bool.True }] else [])
-			Replace(old, new) =>
-				if same_row(old, new)? or !(keep(old) or keep(new)) {
-					Ok([])
-				} else {
-					Ok([{ action: Update, role: Node, ref: ref_of(t, new)?, row: Ok(show(new)), now: keep(new) }])
-				}
-			Delete(row) => Ok(if (keep(row)) [{ action: Delete, role: Node, ref: ref_of(t, row)?, row: Ok(show(row)), now: Bool.True }] else [])
-		}
+		notices : Table(row), Edit(row), (row -> Bool), (row -> out) -> Try(List(Notice(out)), [SurrealErr(Error)]) where [row.encoder_for : Encode.Format -> (row, Encode.State -> Try(Encode.State, []))]
+		notices = |on, change, keep, show| wrapped(mirror_notices(on, change, keep, show))
 
 		## The notices one write of the edge table sends to the edge
 		## statement of a live query (`outgoing` or `incoming`). `node_of`
 		## is the end of an edge that is the row of the query, and `state`
 		## the node with its edges after the write, or `Gone`. Each write
 		## sends one notice, also when the node is not in the result.
-		edge_notices : Table(row), Edit(row), (row -> Link(n)), (Link(n) -> Try(m, [Gone])), (m -> Bool), (m -> out) -> Try(List(Notice(out)), Error) where [row.encoder_for : Encode.Format -> (row, Encode.State -> Try(Encode.State, []))]
-		edge_notices = |_, change, node_of, state, keep, show| match change {
-			Create(edge) => Ok(edge_notice(Create, link_ref(node_of(edge)), state(node_of(edge)), keep, show))
-			Replace(old, new) =>
-				if same_row(old, new)? {
-					Ok([])
-				} else {
-					Ok(edge_notice(Update, link_ref(node_of(new)), state(node_of(new)), keep, show))
-				}
-			Delete(edge) => Ok(edge_notice(Delete, link_ref(node_of(edge)), state(node_of(edge)), keep, show))
-		}
+		edge_notices : Table(row), Edit(row), (row -> Link(n)), (Link(n) -> Try(m, [Gone])), (m -> Bool), (m -> out) -> Try(List(Notice(out)), [SurrealErr(Error)]) where [row.encoder_for : Encode.Format -> (row, Encode.State -> Try(Encode.State, []))]
+		edge_notices = |on, change, node_of, state, keep, show| wrapped(mirror_edge_notices(on, change, node_of, state, keep, show))
 
 		## The notices one write of the table sends to a `Read`
 		## statement of a live query: this table is one that the rows of
@@ -3028,15 +2854,8 @@ Surreal :: {}.{
 		## none (`read_lives`). Each sends one
 		## notice with the action of the write. A write that changes no
 		## field sends none.
-		read_notices : Table(row), Edit(row), List({ ref : Ref, row : m }), (m -> Bool), (m -> out) -> Try(List(Notice(out)), Error) where [row.encoder_for : Encode.Format -> (row, Encode.State -> Try(Encode.State, []))]
-		read_notices = |_, change, reached, keep, show| {
-			action = match change {
-				Create(_) => Create
-				Replace(old, new) => if (same_row(old, new)?) return Ok([]) else Update
-				Delete(_) => Delete
-			}
-			Ok(reached.map(|r| { action, role: Read, ref: r.ref, row: Ok(show(r.row)), now: keep(r.row) }))
-		}
+		read_notices : Table(row), Edit(row), List({ ref : Ref, row : m }), (m -> Bool), (m -> out) -> Try(List(Notice(out)), [SurrealErr(Error)]) where [row.encoder_for : Encode.Format -> (row, Encode.State -> Try(Encode.State, []))]
+		read_notices = |on, change, reached, keep, show| wrapped(mirror_read_notices(on, change, reached, keep, show))
 
 		## The rows of the result's table that one write reaches, when a
 		## clause reads the written table with `rows()` and relates its rows
@@ -3056,17 +2875,8 @@ Surreal :: {}.{
 		## The events one write of the table sends to a raw live
 		## query (`Selected.live_raw`). A row that no longer matches sends
 		## nothing, and a row that starts to match is `Updated`.
-		events : Table(row), Edit(row), (row -> Bool), (row -> out) -> Try(List(Event(out)), Error) where [row.encoder_for : Encode.Format -> (row, Encode.State -> Try(Encode.State, []))]
-		events = |Table.(t), change, keep, show| match change {
-			Create(row) => Ok(if (keep(row)) [Created(ref_of(t, row)?, show(row))] else [])
-			Replace(old, new) =>
-				if same_row(old, new)? or !keep(new) {
-					Ok([])
-				} else {
-					Ok([Updated(ref_of(t, new)?, show(new))])
-				}
-			Delete(row) => Ok(if (keep(row)) [Deleted(ref_of(t, row)?, show(row))] else [])
-		}
+		events : Table(row), Edit(row), (row -> Bool), (row -> out) -> Try(List(Event(out)), [SurrealErr(Error)]) where [row.encoder_for : Encode.Format -> (row, Encode.State -> Try(Encode.State, []))]
+		events = |on, change, keep, show| wrapped(mirror_events(on, change, keep, show))
 	}
 
 	## The path of an op of a `live_diff` patch (see `Diff.Pointer`).
@@ -3248,7 +3058,7 @@ SurrealTable(row) :: { name : Str, kind : TableKind }.{
 					crash stored_message("a view")
 				}
 				# The private name: through the alias, a method that is called before its definition does not get its annotation (roc-lang/roc#13104).
-				inline_fixed(SurrealSelected.render(Selected.(chosen), Translate.variable), chosen.fixed)
+				inline_fixed(selected_render(Selected.(chosen), Translate.variable), chosen.fixed)
 			}
 		}
 		Def.({ source: { name: t.name, row_ty: stored_graph(per_group, "a view").root_row().result, kind: Types.Kind.View(select) }, rules: [], problems: [] })
@@ -3430,20 +3240,13 @@ SurrealTable(row) :: { name : Str, kind : TableKind }.{
 	}
 
 	## The record id of a row, as a live query reports it.
-	ref : Table(row), row -> Try(Ref, Surreal.Error) where [row.encoder_for : Encode.Format -> (row, Encode.State -> Try(Encode.State, []))]
-	ref = |Table.(t), row| ref_of(t, row)
+	ref : Table(row), row -> Try(Ref, [SurrealErr(Surreal.Error)]) where [row.encoder_for : Encode.Format -> (row, Encode.State -> Try(Encode.State, []))]
+	ref = |Table.(t), row| wrapped(ref_of(t, row))
 
 	## The record id of a row of a view: the values of its group key, in
 	## the order of `GROUP BY`, which is the name order of a key record.
-	group_ref : Table(row), k -> Try(Ref, Surreal.Error) where [k.encoder_for : Encode.Format -> (k, Encode.State -> Try(Encode.State, []))]
-	group_ref = |Table.(t), key| match t.kind {
-		View =>
-			match Encode.value_of(key)? {
-				Object(fields) => Ok(Ref.({ table: t.name, key: Ql.Value.Array(fields.map(|f| f.value)) }))
-				one => Ok(Ref.({ table: t.name, key: Ql.Value.Array([one]) }))
-			}
-		Normal | Relation(_) => Err(Unsupported("`${t.name}` is not a view, so its rows have no group key"))
-	}
+	group_ref : Table(row), k -> Try(Ref, [SurrealErr(Surreal.Error)]) where [k.encoder_for : Encode.Format -> (k, Encode.State -> Try(Encode.State, []))]
+	group_ref = |table, key| wrapped(table_group_ref(table, key))
 
 	## Set the fields the patch changes in every row the condition keeps.
 	## The patch is the row with some fields replaced, `|o| { ..o, f: .. }`,
@@ -3763,7 +3566,7 @@ SurrealSelected(p, out) :: {
 		Selected.(s) = selected
 		match (s.rows.over, s.order, s.limit, s.start, s.fetches) {
 			(Projected(fields), [], Unlimited, FromFirst, []) => Query.({ target: s.target, source: fields, filters: s.filters, watched: s.watched, slots: s.slots, fixed: s.fixed })
-			_ => Query.({ target: Sub(|param| selected.render(param).map_ok(|inner| "(${inner})")), source: { now: Ok(s.rows.nested), before: Err(Unsupported("a row of a subquery has no `$before`")), reach: Translate.Reach.Nothing }, filters: [], watched: [], slots: s.slots, fixed: s.fixed })
+			_ => Query.({ target: Sub(|param| selected_render(selected, param).map_ok(|inner| "(${inner})")), source: { now: Ok(s.rows.nested), before: Err(Unsupported("a row of a subquery has no `$before`")), reach: Translate.Reach.Nothing }, filters: [], watched: [], slots: s.slots, fixed: s.fixed })
 		}
 	}
 
@@ -3779,10 +3582,10 @@ SurrealSelected(p, out) :: {
 	start = |Selected.(s), count| Started.(Selected.({ ..s, start: Start(count_text(count)), slots: s.slots.concat(slots_of(count)) }))
 
 	## The statement with a `$name` for each parameter it reads.
-	to_surql : Selected(p, out) -> Try(Str, Surreal.Error)
+	to_surql : Selected(p, out) -> Try(Str, [SurrealErr(Surreal.Error)])
 	to_surql = |selected| {
 		Selected.(s) = selected
-		inline_fixed(selected.render(Translate.variable), s.fixed)
+		wrapped(inline_fixed(selected_render(selected, Translate.variable), s.fixed))
 	}
 
 	## The statement with a `LET` for each field of the parameter
@@ -3793,7 +3596,7 @@ SurrealSelected(p, out) :: {
 	prepare : Selected(p, out), p -> Prepared(List(out)) where [p.encoder_for : Encode.Format -> (p, Encode.State -> Try(Encode.State, [])), out.Cbor.Readable]
 	prepare = |selected, params| {
 		Selected.(s) = selected
-		prepared_of(bound_statement(|param| selected.render(param), params).map_ok(|statement| { statement: with_intrinsic(statement, selected), slots: s.slots, count: 1, atomic: No, read: result_rows(0) }))
+		prepared_of(bound_statement(|param| selected_render(selected, param), params).map_ok(|statement| { statement: with_intrinsic(statement, selected), slots: s.slots, count: 1, atomic: No, read: result_rows(0) }))
 	}
 
 	## `prepare` of a query that has no parameter: `prepare({})`.
@@ -3813,7 +3616,7 @@ SurrealSelected(p, out) :: {
 			more => Err(Wire("the record of one key returned ${more.len().to_str()} rows"))
 		}
 		built = match s.target {
-			Record(_) => bound_statement(|param| selected.render(param), params)
+			Record(_) => bound_statement(|param| selected_render(selected, param), params)
 			Whole(_) | Range(_) | Sub(_) => Err(Unsupported("`prepare_one` reads the row of one key, a query from `Table.at`; this query can return several rows: take `prepare`"))
 		}
 		prepared_of(built.map_ok(|statement| { statement: with_intrinsic(statement, selected), slots: s.slots, count: 1, atomic: No, read }))
@@ -3842,93 +3645,31 @@ SurrealSelected(p, out) :: {
 	## `tables` are the definitions that `Surreal.schema` takes: a link
 	## of the row finds its table there, as in the schema.
 	live : Selected(p, out), p, List(Defined) -> Watch(out) where [p.encoder_for : Encode.Format -> (p, Encode.State -> Try(Encode.State, []))]
-	live = |selected, params, tables| Watch.(Code.Bound.of(Box.box(watching(selected, params, tables))))
+	live = |selected, params, tables| Watch.(Code.Bound.of(Box.box(selected_watching(selected, params, tables))))
 
 	## `live` of a query that has no parameter: `live({}, tables)`.
 	ready_live : Selected({}, out), List(Defined) -> Watch(out)
 	ready_live = |selected, tables| selected.live({}, tables)
 
 	## What `live` builds.
-	watching : Selected(p, out), p, List(Defined) -> Try({ lets : List({ name : Str, value : Ql.Value }), slots : List(Bind), lives : List({ role : Role, surql : Str }), snapshot : Str }, Surreal.Error) where [p.encoder_for : Encode.Format -> (p, Encode.State -> Try(Encode.State, []))]
-	watching = |selected, params, tables| {
-		Selected.(s) = selected
-		name = Ql.ident(live_table(selected)?)
-		lets = lets_of(params)?
-		param = Translate.variable
-		row = (s.value)(param)?
-		now = all_of(s.filters.map_try(|f| f(Now, param))?)?
-		before = all_of(s.filters.map_try(|f| f(Before, param))?)?
-		now_text = condition_text(now)?
-		(watched, node_now) = match (now, before) {
-			(When(p), When(q)) =>
-				if keyed_only(Translate.text(q)?) {
-					(" WHERE ${Translate.text(p)?}", "true")
-				} else {
-					(" WHERE ${Translate.operand(p)?} OR ($before IS NOT NONE AND ${Translate.operand(q)?})", now_text)
-				}
-			_ => ("", now_text)
-		}
-		node = { role: Node, surql: "LIVE SELECT VALUE { row: ${row}, now: ${node_now} } FROM ${name}${watched}" }
-		edges = s.watched.keep_oks(
-			|w| match w {
-				Edge(e) => Ok({ role: Edge, surql: "LIVE SELECT VALUE { ref: ${e.node}, node: (SELECT VALUE { row: ${row}, now: ${now_text} } FROM ONLY $parent.${e.node}) } FROM ${Ql.ident(e.name)}" })
-				LinkAt(_) | Rows(_) | Near(_) => Err(NotEdge)
-			},
-		)
-		reads = read_lives(s.watched, Schema.tables(tables), "SELECT VALUE { ref: id, row: ${row}, now: ${now_text} }", name)?
-		snapshot = "SELECT VALUE { ref: id, row: ${row} } FROM ${name}${where_text(now)?}"
-		Ok({ lets, slots: binds_of(s.slots)?, lives: [node].concat(edges).concat(reads), snapshot })
-	}
+	watching : Selected(p, out), p, List(Defined) -> Try({ lets : List({ name : Str, value : Ql.Value }), slots : List(Bind), lives : List({ role : Role, surql : Str }), snapshot : Str }, [SurrealErr(Surreal.Error)]) where [p.encoder_for : Encode.Format -> (p, Encode.State -> Try(Encode.State, []))]
+	watching = |selected, params, tables| wrapped(selected_watching(selected, params, tables))
 
 	## Escape hatch: the server's own events for the rows of the query.
 	## There is no snapshot and no `$before`, so a row that no longer
 	## matches sends nothing, a row that starts to match is `Updated`,
 	## and a write to an edge table, or to a table that the rows read,
 	## sends nothing.
-	live_raw : Selected(p, out), p -> Try(RawWatch(out), Surreal.Error) where [p.encoder_for : Encode.Format -> (p, Encode.State -> Try(Encode.State, []))]
-	live_raw = |selected, params| {
-		Selected.(s) = selected
-		name = Ql.ident(live_table(selected)?)
-		lets = lets_of(params)?
-		param = Translate.variable
-		row = (s.value)(param)?
-		now = all_of(s.filters.map_try(|f| f(Now, param))?)?
-		Ok(RawWatch.({ lets, live: "LIVE SELECT VALUE ${row} FROM ${name}${where_text(now)?}" }))
-	}
+	live_raw : Selected(p, out), p -> Try(RawWatch(out), [SurrealErr(Surreal.Error)]) where [p.encoder_for : Encode.Format -> (p, Encode.State -> Try(Encode.State, []))]
+	live_raw = |selected, params| wrapped(selected_live_raw(selected, params))
 
 	## The text of the `SELECT`. A `LIMIT` or a `START` with no `order_by`
 	## and no group gets `ORDER BY id`: SurrealDB 4 reads the rows of a
 	## table in no fixed order, so without it the rows of a limit are
 	## any rows, not the first by key. A group already gives its rows
 	## in the order of the group.
-	render : Selected(p, out), (Str -> Str) -> Try(Str, Surreal.Error)
-	render = |Selected.(s), param| {
-		run = |clause| clause(param)
-		filters = s.filters.map_try(|f| Translate.text(f(Now, param)?))?
-		limited = !(is_unlimited(s.limit)) or !(from_first(s.start))
-		order = if (s.order.is_empty() and s.groups.is_empty() and limited) ["id"] else s.order.map_try(run)?
-		parts = [
-			"SELECT ${run(s.columns)?}",
-			"FROM ${from_text(s.target, param)?}",
-		]
-			.concat(keyword("WHERE", if (filters.len() > 1) filters.map(|f| "(${f})") else filters, " AND "))
-			.concat(keyword("GROUP BY", s.groups.map_try(run)?, ", "))
-			.concat(keyword("ORDER BY", order, ", "))
-			.concat(
-				match s.limit {
-					Unlimited => []
-					Limit(n) => ["LIMIT ${n?}"]
-				},
-			)
-			.concat(
-				match s.start {
-					FromFirst => []
-					Start(n) => ["START ${n?}"]
-				},
-			)
-			.concat(keyword("FETCH", s.fetches, ", "))
-		Ok(Str.join_with(parts, " "))
-	}
+	render : Selected(p, out), (Str -> Str) -> Try(Str, [SurrealErr(Surreal.Error)])
+	render = |selected, param| wrapped(selected_render(selected, param))
 }
 
 # The type of `Surreal.Query`, private to the module: a nested type would have members with the names of members of `Surreal`.
@@ -4168,21 +3909,8 @@ SurrealQuery(p, row) :: {
 	## on `Query`. A row that no longer matches sends nothing, and a row
 	## that starts to match sends only the ops of the write. It watches
 	## the table only, not the tables that the filters read.
-	live_diff : Query(p, row), p -> Try(DiffWatch(row), Error) where [p.encoder_for : Encode.Format -> (p, Encode.State -> Try(Encode.State, []))]
-	live_diff = |Query.(q), params| {
-		name = Ql.ident(whole_table(q.target)?)
-		if q.watched.any(is_edge_of) {
-			return Err(Unsupported("a DIFF live query has no edges: its patches are of the stored row; watch the edges with `live`"))
-		}
-		match q.source.now? {
-			Row({ of: Doc(_), .. }) => {}
-			_ => return Err(Unsupported("`live_diff` sends patches of the stored row, so it reads a table: take it on `Surreal.from(table)` with filters only"))
-		}
-		lets = lets_of(params)?
-		param = Translate.variable
-		now = all_of(q.filters.map_try(|f| f(Now, param))?)?
-		Ok(DiffWatch.({ lets, live: "LIVE SELECT DIFF FROM ${name}${where_text(now)?}" }))
-	}
+	live_diff : Query(p, row), p -> Try(DiffWatch(row), [SurrealErr(Error)]) where [p.encoder_for : Encode.Format -> (p, Encode.State -> Try(Encode.State, []))]
+	live_diff = |query, params| wrapped(query_live_diff(query, params))
 }
 
 # The type of `Surreal.Patch`, private to the module: a nested type would have members with the names of members of `Surreal`.
@@ -4212,31 +3940,8 @@ SurrealPatch(row) := { ref : Ref, action : [Create, Update, Delete], ops : List(
 	## | `Add` or `Replace` above the field (a create replaces `""`) | `Set` of the field in the new value, or `Unset` when it has none |
 	## | `Remove` above the field | `Unset` |
 	## | No op reaches the field | `Untouched` |
-	field : Patch(row), Code(row -> a) -> Try([Untouched, Set(a), Unset, Inside], Error) where [a.Cbor.Readable]
-	field = |Patch.(p), path| {
-		steps = Translate.path_of(path.graph())?
-		pointer = steps.map_try(
-			|step| match step {
-				Field(name) => Ok(name)
-				Each => Err(Unsupported("a field of a patch is one field, not each item of a list"))
-			},
-		)?
-		last = p.ops.keep_if(|op| op_reaches(Diff.path_of(op), pointer)).last()
-		match last {
-			Err(_) => Ok(Untouched)
-			Ok(Remove(at)) => Ok(if (at.len() == pointer.len()) Unset else Inside)
-			Ok(Change(_, _)) => Ok(Inside)
-			Ok(Add(at, value)) | Ok(Replace(at, value)) =>
-				if at.len() > pointer.len() {
-					Ok(Inside)
-				} else {
-					match value_at(value, pointer.drop_first(at.len())) {
-						Ok(inner) => row_of(inner).map_ok(|v| Set(v))
-						Err(Absent) => Ok(Unset)
-					}
-				}
-		}
-	}
+	field : Patch(row), Code(row -> a) -> Try([Untouched, Set(a), Unset, Inside], [SurrealErr(Error)]) where [a.Cbor.Readable]
+	field = |patch, path| wrapped(patch_field(patch, path))
 }
 
 # The type of `Surreal.Grouped`, private to the module: a nested type would have members with the names of members of `Surreal`.
@@ -5576,7 +5281,7 @@ prepared_statement = |Prepared.(bound)| {
 prepared_request : Prepared(out) -> Try(Request, Error)
 prepared_request = |Prepared.(bound)| {
 	ready = Box.unbox(bound.value())?
-	ready_statement({ ..ready, slots: given_binds(ready.slots, bound.inputs())? })?.request()
+	unwrapped(ready_statement({ ..ready, slots: given_binds(ready.slots, bound.inputs())? })?.request())
 }
 
 ## The slots with the values that a chain's call gave: one per slot that
@@ -5744,7 +5449,7 @@ join_statements = |a, b| {
 }
 
 ## `Prepared.then` of what two terminal calls built.
-then_ready : Try(Ready(a), Error), Try(Ready(b), Error) -> Try(Ready((Try(a, Error), Try(b, Error))), Error)
+then_ready : Try(Ready(a), Error), Try(Ready(b), Error) -> Try(Ready((Try(a, [SurrealErr(Error)]), Try(b, [SurrealErr(Error)]))), Error)
 then_ready = |built_first, built_second| {
 	first = built_first?
 	second = built_second?
@@ -5754,7 +5459,7 @@ then_ready = |built_first, built_second| {
 	}
 	both = join_statements({ statement: in_text(first), slots: first.slots }, { statement: in_text(second), slots: second.slots })?
 	split = ready_size(first)
-	read = |outcomes| Ok((read_all(first, outcomes.take_first(split)), read_all(second, outcomes.drop_first(split))))
+	read = |outcomes| Ok((wrapped(read_all(first, outcomes.take_first(split))), wrapped(read_all(second, outcomes.drop_first(split)))))
 	Ok({ statement: both.statement, slots: both.slots, count: split + ready_size(second), atomic: No, read })
 }
 
@@ -6465,7 +6170,7 @@ post_request! = |Session.(s), request| {
 	sent = (s.connection.request!)(s.auth, request)?
 	inbox = match sent.reply {
 		Sent => s.inbox
-		Replied(bytes) => s.inbox.accept(bytes)?
+		Replied(bytes) => inbox_accept(s.inbox, bytes)?
 	}
 	Ok(Session.({ ..s, connection: sent.connection, next_id: s.next_id + 1, inbox }))
 }
@@ -6503,7 +6208,7 @@ reply_for! = |session, id| {
 ## members after it and its changes (`Watch.step`), or `Ended` when it
 ## is the end of one of `lives`. Another message gives no change.
 changes_of : Watch(out), Lives, Members, List(U8) -> Try([Changed({ members : Members, changes : List(Change(out)) }), Ended], Error) where [out.Cbor.Readable]
-changes_of = |watch, lives, members, bytes| match watch.notice(lives, bytes)? {
+changes_of = |watch, lives, members, bytes| match watch_notice(watch, lives, bytes)? {
 	Mine(notices) => Ok(Changed(Mirror.step_all(members, notices)))
 	Killed(id) => if (lives.any(|l| l.id == id)) Ok(Ended) else Ok(Changed({ members, changes: [] }))
 	_ => Ok(Changed({ members, changes: [] }))
@@ -6511,7 +6216,7 @@ changes_of = |watch, lives, members, bytes| match watch.notice(lives, bytes)? {
 
 ## One step of `Session.stream`: what the watch gives next, with the
 ## session and the watch after it.
-stream_step! : { session : Session, live : live, open : Bool } => Try((Try({ item : item, session : Session, live : live }, Error), { session : Session, live : live, open : Bool }), [NoMore]) where [live.lives : live -> Lives, live.receive : live, List(U8) -> Try([Got({ item : item, live : live }), Skip(live), Ended], Error)]
+stream_step! : { session : Session, live : live, open : Bool } => Try((Try({ item : item, session : Session, live : live }, [SurrealErr(Error)]), { session : Session, live : live, open : Bool }), [NoMore]) where [live.lives : live -> Lives, live.receive : live, List(U8) -> Try([Got({ item : item, live : live }), Skip(live), Ended], [SurrealErr(Error)])]
 stream_step! = |state| {
 	if !state.open {
 		return Err(NoMore)
@@ -6521,7 +6226,7 @@ stream_step! = |state| {
 			match got.next {
 				Got(item) => Ok((Ok({ item, session: got.session, live: got.live }), { ..state, session: got.session, live: got.live }))
 				Ended => Err(NoMore)
-				Unread(e) => Ok((Err(e), { ..state, session: got.session, live: got.live }))
+				Unread(e) => Ok((Err(SurrealErr(e)), { ..state, session: got.session, live: got.live }))
 			}
 		Err(e) => Ok((Err(e), { ..state, open: Bool.False }))
 	}
@@ -6568,7 +6273,7 @@ read_within! = |session, ms| {
 	wait! = within_of(session)?
 	got = wait!(ms)?
 	match got.got {
-		Message(message) => Ok(Read(Session.({ ..s, connection: got.connection, inbox: s.inbox.accept(message)? })))
+		Message(message) => Ok(Read(Session.({ ..s, connection: got.connection, inbox: inbox_accept(s.inbox, message)? })))
 		TimedOut => Ok(TimedOut(Session.({ ..s, connection: got.connection })))
 	}
 }
@@ -6579,7 +6284,7 @@ read_one! = |session| {
 	Session.(s) = session
 	push = push_of(session)?
 	got = (push.next!)({})?
-	Ok(Session.({ ..s, connection: got.connection, inbox: s.inbox.accept(got.message)? }))
+	Ok(Session.({ ..s, connection: got.connection, inbox: inbox_accept(s.inbox, got.message)? }))
 }
 
 
@@ -7000,7 +6705,7 @@ expect match within_of(scripted(pushing, Within(|_ms| Err(Wire("scripted"))))) {
 ## result of each statement. Only a failed read is an error here.
 migration_request! : Session, Str => Try({ session : Session, outcomes : List(Outcome) }, Error)
 migration_request! = |session, text| {
-	got = Unchecked.query!(session, text)?
+	got = unwrapped(Unchecked.query!(session, text))?
 	Ok({ session: got.session, outcomes: reply_outcomes(got.reply, [])? })
 }
 
@@ -7095,4 +6800,393 @@ adopt_file! = |session, file| {
 		}
 		Err(_) => Ok({ session: got.session, mine: Bool.True })
 	}
+}
+
+# ------------------------------------------- the bodies of wrapped methods
+#
+# Each public method below returns its error as `SurrealErr(e)`, so `?`
+# mixes it with the errors of other calls; its body is here, with the plain
+# `Surreal.Error` that the code inside the package passes around.
+
+surreal_plan : Str, List(Defined) -> Try(Plan, Error)
+surreal_plan = |previous, to| {
+	old = Migrate.lines(previous)
+	new = Schema.script_lines(to)?
+	Ok(Plan.({ p: { steps: Schema.migration_steps(old, new, Schema.field_infos(to)?), old, new, from: previous, replaces: [] } }))
+}
+
+surreal_check : Str, List(Defined) -> Try({ pending_drops : List(Str) }, Error)
+surreal_check = |snapshot, defined| {
+	planned = surreal_plan(snapshot, defined)?
+	match planned.statements(KeepData).join() {
+		[] => Ok({ pending_drops: planned.dropped() })
+		pending => Err(Migration({ name: "", problem: Unplanned(pending) }))
+	}
+}
+
+plan_prepare : Plan, [KeepData, DropData] -> Try(List(Prepared({})), Error)
+plan_prepare = |Plan.(m), mode| {
+	parts = Migrate.sections(m.p, mode)
+	if parts.any(|part| part.any(|i| i.edit.is_ok())) {
+		return Err(Migration({ name: "", problem: Edit }))
+	}
+	Ok(parts.map(|part| prepared_of(Ok({ statement: statement_of(Str.join_with(part.map(|i| i.line), ";\n")), slots: [], count: part.len(), atomic: Whole, read: |_| Ok({}) }))))
+}
+
+prepared_checked : Prepared(out) -> Try(Prepared(out), Error)
+prepared_checked = |prepared| {
+	_ = resolved(ready_of(prepared)?)?
+	Ok(prepared)
+}
+
+prepared_result_in : Prepared(out), List(U8), List(Schema.Known) -> Try(out, Error)
+prepared_result_in = |prepared, bytes, indexes| {
+	ready = ready_of(prepared)?
+	_ = ready_statement(ready)?
+	outcomes = query_outcomes(bytes, ready_size(ready), indexes)?
+	read_all(ready, outcomes)
+}
+
+watch_start : Watch(out), List(U8) -> Try({ live : Live(out), view : View(out) }, Error) where [out.Cbor.Readable]
+watch_start = |watch, bytes| {
+	w = watch_of(watch)?
+	results = query_results(bytes, w.lives.len() + 1, [])?
+	ids = results.take_first(w.lives.len()).map_try(uuid_of)?
+	lives = List.map2(w.lives, ids, |l, id| { id, role: l.role })
+	entries : List({ ref : Ref, row : Cbor.Value })
+	entries = read_cbor(Cbor.encode(results.last() ?? Cbor.Value.Null))?
+	snapshot = entries.map_try(|entry| row_of(entry.row).map_ok(|row| { ref: entry.ref, row }))?
+	start_view = View.of_rows(snapshot)
+	Ok({ live: Live.({ watch, lives, members: start_view.members() }), view: start_view })
+}
+
+watch_notice : Watch(out), Lives, List(U8) -> Try(Frame(List(Notice(out))), Error) where [out.Cbor.Readable]
+watch_notice = |_watch, lives, bytes| match message_of(lives, bytes)? {
+	Mine({ action, role: Node }) => {
+		read : { result : { record : Ref, result : { row : Cbor.Value, now : Bool } } }
+		read = read_cbor(bytes)?
+		row = row_of(read.result.result.row)?
+		Ok(Mine([{ action, role: Node, ref: read.result.record, row: Ok(row), now: read.result.result.now }]))
+	}
+	Mine({ action, role: Edge }) => {
+		read : { result : { result : { ref : Ref, node : Try({ row : Cbor.Value, now : Bool }, [Missing]) } } }
+		read = read_cbor(bytes)?
+		payload = read.result.result
+		match payload.node {
+			Ok(node) => Ok(Mine([{ action, role: Edge, ref: payload.ref, row: Ok(row_of(node.row)?), now: node.now }]))
+			Err(Missing) => Ok(Mine([{ action, role: Edge, ref: payload.ref, row: Err(Gone), now: Bool.False }]))
+		}
+	}
+	Mine({ action, role: Read }) => {
+		read : { result : { result : List({ ref : Ref, row : Cbor.Value, now : Bool }) } }
+		read = read_cbor(bytes)?
+		notices = read.result.result.map_try(|r| Ok({ action, role: Read, ref: r.ref, row: Ok(row_of(r.row)?), now: r.now }))?
+		Ok(Mine(notices))
+	}
+	Other => Ok(Other)
+	Killed(id) => Ok(Killed(id))
+	Reply(r) => Ok(Reply(r))
+	ReplyError(r) => Ok(ReplyError(r))
+}
+
+raw_watch_start : RawWatch(out), List(U8) -> Try({ live : RawLive(out), view : {} }, Error)
+raw_watch_start = |RawWatch.(w), bytes| {
+	results = query_results(bytes, 1, [])?
+	id = uuid_of(results.last() ?? Cbor.Value.Null)?
+	Ok({ live: RawLive.({ watch: RawWatch.(w), lives: [{ id, role: Node }] }), view: {} })
+}
+
+raw_watch_event : RawWatch(out), Lives, List(U8) -> Try(Frame(Event(out)), Error) where [out.Cbor.Readable]
+raw_watch_event = |_watch, lives, bytes| match message_of(lives, bytes)? {
+	Mine({ action, .. }) => {
+		read : { result : { record : Ref, result : Cbor.Value } }
+		read = read_cbor(bytes)?
+		ref = read.result.record
+		row = row_of(read.result.result)?
+		Ok(
+			Mine(
+				match action {
+					Create => Created(ref, row)
+					Update => Updated(ref, row)
+					Delete => Deleted(ref, row)
+				},
+			),
+		)
+	}
+	Other => Ok(Other)
+	Killed(id) => Ok(Killed(id))
+	Reply(r) => Ok(Reply(r))
+	ReplyError(r) => Ok(ReplyError(r))
+}
+
+diff_watch_start : DiffWatch(row), List(U8) -> Try({ live : DiffLive(row), view : DiffView(row) }, Error)
+diff_watch_start = |DiffWatch.(w), bytes| {
+	results = query_results(bytes, 1, [])?
+	id = uuid_of(results.last() ?? Cbor.Value.Null)?
+	Ok({ live: DiffLive.({ watch: DiffWatch.(w), lives: [{ id, role: Node }] }), view: DiffView.empty({}) })
+}
+
+diff_watch_patch : DiffWatch(row), Lives, List(U8) -> Try(Frame(Patch(row)), Error)
+diff_watch_patch = |_watch, lives, bytes| match message_of(lives, bytes)? {
+	Mine({ action, .. }) => {
+		read : { result : { record : Ref, result : List({ op : Str, path : Str, value : Try(Cbor.Value, [Missing]) }) } }
+		read = read_cbor(bytes)?
+		ops = read.result.result.map_try(Diff.op_of).map_err(|BadOp(why)| Wire("a patch with ${why}"))?
+		Ok(Mine(Patch.({ ref: read.result.record, action, ops })))
+	}
+	Other => Ok(Other)
+	Killed(id) => Ok(Killed(id))
+	Reply(r) => Ok(Reply(r))
+	ReplyError(r) => Ok(ReplyError(r))
+}
+
+inbox_accept : Inbox, List(U8) -> Try(Inbox, Error)
+inbox_accept = |inbox, bytes| {
+	Inbox.(i) = inbox
+	match message_key(bytes)? {
+		Reply(id) => Ok(Inbox.({ ..i, replies: i.replies.insert(id, bytes) }))
+		Notice({ live, killed }) => Ok(inbox.keep({ live, killed, bytes }))
+	}
+}
+
+session_open! : Transport, Login => Try(Session, Error)
+session_open! = |Transport.(t), login| {
+	connection = (t.connect!)({})?
+	match login {
+		Root(root) => {
+			auth = { who: Basic({ user: root.user, pass: root.pass }), scope: Scope({ ns: root.ns, db: root.db }) }
+			opened = Session.({ connection, next_id: 1, inbox: Inbox.empty({}), known: [], auth })
+			signed = ask!(opened, Cbor.encode(Rpc.signin(1, { user: root.user, pass: root.pass })))?
+			ask!(signed, Cbor.encode(Rpc.use_db(2, root.ns, root.db)))
+		}
+		SignUp(r) => record_login!(connection, "signup", r)
+		SignIn(r) => record_login!(connection, "signin", r)
+		Token(bearer) => {
+			opened = Session.({ connection, next_id: 1, inbox: Inbox.empty({}), known: [], auth: { who: Anonymous, scope: FromToken } })
+			checked = answer!(opened, Cbor.encode(Rpc.authenticate(1, bearer))).map_err(login_error)?
+			Session.(c) = checked.session
+			Ok(Session.({ ..c, auth: { who: Bearer(bearer), scope: FromToken } }))
+		}
+	}
+}
+
+session_migrate! : Session, List(Migration) => Try({ session : Session, applied : Applied }, Error)
+session_migrate! = |session, migrations| {
+	files = migrations.map(|Migration.(m)| m.file)
+	start = migration_state!(session)?
+	decided = Migrate.decide(start.history, files, start.level)?
+	var $session = start.session
+	var $ran = []
+	var $adopted = []
+	for action in decided.actions {
+		match action {
+			Run(r) =>
+				match files.find_first(|f| f.name == r.name) {
+					Ok(file) => {
+						done = run_sections!($session, file, r.from)?
+						$session = done.session
+						if done.mine {
+							$ran = $ran.append(r.name)
+						}
+					}
+					Err(_) => {}
+				}
+			Adopt(name) =>
+				match files.find_first(|f| f.name == name) {
+					Ok(file) => {
+						done = adopt_file!($session, file)?
+						$session = done.session
+						if done.mine {
+							$adopted = $adopted.append(name)
+						}
+					}
+					Err(_) => {}
+				}
+		}
+	}
+	Ok({ session: $session, applied: { ran: $ran, adopted: $adopted, ahead: decided.ahead } })
+}
+
+mirror_notices : Table(row), Edit(row), (row -> Bool), (row -> out) -> Try(List(Notice(out)), Error) where [row.encoder_for : Encode.Format -> (row, Encode.State -> Try(Encode.State, []))]
+mirror_notices = |Table.(t), change, keep, show| match change {
+	Create(row) => Ok(if (keep(row)) [{ action: Create, role: Node, ref: ref_of(t, row)?, row: Ok(show(row)), now: Bool.True }] else [])
+	Replace(old, new) =>
+		if same_row(old, new)? or !(keep(old) or keep(new)) {
+			Ok([])
+		} else {
+			Ok([{ action: Update, role: Node, ref: ref_of(t, new)?, row: Ok(show(new)), now: keep(new) }])
+		}
+	Delete(row) => Ok(if (keep(row)) [{ action: Delete, role: Node, ref: ref_of(t, row)?, row: Ok(show(row)), now: Bool.True }] else [])
+}
+
+mirror_edge_notices : Table(row), Edit(row), (row -> Link(n)), (Link(n) -> Try(m, [Gone])), (m -> Bool), (m -> out) -> Try(List(Notice(out)), Error) where [row.encoder_for : Encode.Format -> (row, Encode.State -> Try(Encode.State, []))]
+mirror_edge_notices = |_, change, node_of, state, keep, show| match change {
+	Create(edge) => Ok(edge_notice(Create, link_ref(node_of(edge)), state(node_of(edge)), keep, show))
+	Replace(old, new) =>
+		if same_row(old, new)? {
+			Ok([])
+		} else {
+			Ok(edge_notice(Update, link_ref(node_of(new)), state(node_of(new)), keep, show))
+		}
+	Delete(edge) => Ok(edge_notice(Delete, link_ref(node_of(edge)), state(node_of(edge)), keep, show))
+}
+
+mirror_read_notices : Table(row), Edit(row), List({ ref : Ref, row : m }), (m -> Bool), (m -> out) -> Try(List(Notice(out)), Error) where [row.encoder_for : Encode.Format -> (row, Encode.State -> Try(Encode.State, []))]
+mirror_read_notices = |_, change, reached, keep, show| {
+	action = match change {
+		Create(_) => Create
+		Replace(old, new) => if (same_row(old, new)?) return Ok([]) else Update
+		Delete(_) => Delete
+	}
+	Ok(reached.map(|r| { action, role: Read, ref: r.ref, row: Ok(show(r.row)), now: keep(r.row) }))
+}
+
+mirror_events : Table(row), Edit(row), (row -> Bool), (row -> out) -> Try(List(Event(out)), Error) where [row.encoder_for : Encode.Format -> (row, Encode.State -> Try(Encode.State, []))]
+mirror_events = |Table.(t), change, keep, show| match change {
+	Create(row) => Ok(if (keep(row)) [Created(ref_of(t, row)?, show(row))] else [])
+	Replace(old, new) =>
+		if same_row(old, new)? or !keep(new) {
+			Ok([])
+		} else {
+			Ok([Updated(ref_of(t, new)?, show(new))])
+		}
+	Delete(row) => Ok(if (keep(row)) [Deleted(ref_of(t, row)?, show(row))] else [])
+}
+
+table_group_ref : Table(row), k -> Try(Ref, Surreal.Error) where [k.encoder_for : Encode.Format -> (k, Encode.State -> Try(Encode.State, []))]
+table_group_ref = |Table.(t), key| match t.kind {
+	View =>
+		match Encode.value_of(key)? {
+			Object(fields) => Ok(Ref.({ table: t.name, key: Ql.Value.Array(fields.map(|f| f.value)) }))
+			one => Ok(Ref.({ table: t.name, key: Ql.Value.Array([one]) }))
+		}
+	Normal | Relation(_) => Err(Unsupported("`${t.name}` is not a view, so its rows have no group key"))
+}
+
+selected_watching : Selected(p, out), p, List(Defined) -> Try({ lets : List({ name : Str, value : Ql.Value }), slots : List(Bind), lives : List({ role : Role, surql : Str }), snapshot : Str }, Surreal.Error) where [p.encoder_for : Encode.Format -> (p, Encode.State -> Try(Encode.State, []))]
+selected_watching = |selected, params, tables| {
+	Selected.(s) = selected
+	name = Ql.ident(live_table(selected)?)
+	lets = lets_of(params)?
+	param = Translate.variable
+	row = (s.value)(param)?
+	now = all_of(s.filters.map_try(|f| f(Now, param))?)?
+	before = all_of(s.filters.map_try(|f| f(Before, param))?)?
+	now_text = condition_text(now)?
+	(watched, node_now) = match (now, before) {
+		(When(p), When(q)) =>
+			if keyed_only(Translate.text(q)?) {
+				(" WHERE ${Translate.text(p)?}", "true")
+			} else {
+				(" WHERE ${Translate.operand(p)?} OR ($before IS NOT NONE AND ${Translate.operand(q)?})", now_text)
+			}
+		_ => ("", now_text)
+	}
+	node = { role: Node, surql: "LIVE SELECT VALUE { row: ${row}, now: ${node_now} } FROM ${name}${watched}" }
+	edges = s.watched.keep_oks(
+		|w| match w {
+			Edge(e) => Ok({ role: Edge, surql: "LIVE SELECT VALUE { ref: ${e.node}, node: (SELECT VALUE { row: ${row}, now: ${now_text} } FROM ONLY $parent.${e.node}) } FROM ${Ql.ident(e.name)}" })
+			LinkAt(_) | Rows(_) | Near(_) => Err(NotEdge)
+		},
+	)
+	reads = read_lives(s.watched, Schema.tables(tables), "SELECT VALUE { ref: id, row: ${row}, now: ${now_text} }", name)?
+	snapshot = "SELECT VALUE { ref: id, row: ${row} } FROM ${name}${where_text(now)?}"
+	Ok({ lets, slots: binds_of(s.slots)?, lives: [node].concat(edges).concat(reads), snapshot })
+}
+
+selected_live_raw : Selected(p, out), p -> Try(RawWatch(out), Surreal.Error) where [p.encoder_for : Encode.Format -> (p, Encode.State -> Try(Encode.State, []))]
+selected_live_raw = |selected, params| {
+	Selected.(s) = selected
+	name = Ql.ident(live_table(selected)?)
+	lets = lets_of(params)?
+	param = Translate.variable
+	row = (s.value)(param)?
+	now = all_of(s.filters.map_try(|f| f(Now, param))?)?
+	Ok(RawWatch.({ lets, live: "LIVE SELECT VALUE ${row} FROM ${name}${where_text(now)?}" }))
+}
+
+selected_render : Selected(p, out), (Str -> Str) -> Try(Str, Surreal.Error)
+selected_render = |Selected.(s), param| {
+	run = |clause| clause(param)
+	filters = s.filters.map_try(|f| Translate.text(f(Now, param)?))?
+	limited = !(is_unlimited(s.limit)) or !(from_first(s.start))
+	order = if (s.order.is_empty() and s.groups.is_empty() and limited) ["id"] else s.order.map_try(run)?
+	parts = [
+		"SELECT ${run(s.columns)?}",
+		"FROM ${from_text(s.target, param)?}",
+	]
+		.concat(keyword("WHERE", if (filters.len() > 1) filters.map(|f| "(${f})") else filters, " AND "))
+		.concat(keyword("GROUP BY", s.groups.map_try(run)?, ", "))
+		.concat(keyword("ORDER BY", order, ", "))
+		.concat(
+			match s.limit {
+				Unlimited => []
+				Limit(n) => ["LIMIT ${n?}"]
+			},
+		)
+		.concat(
+			match s.start {
+				FromFirst => []
+				Start(n) => ["START ${n?}"]
+			},
+		)
+		.concat(keyword("FETCH", s.fetches, ", "))
+	Ok(Str.join_with(parts, " "))
+}
+
+query_live_diff : Query(p, row), p -> Try(DiffWatch(row), Error) where [p.encoder_for : Encode.Format -> (p, Encode.State -> Try(Encode.State, []))]
+query_live_diff = |Query.(q), params| {
+	name = Ql.ident(whole_table(q.target)?)
+	if q.watched.any(is_edge_of) {
+		return Err(Unsupported("a DIFF live query has no edges: its patches are of the stored row; watch the edges with `live`"))
+	}
+	match q.source.now? {
+		Row({ of: Doc(_), .. }) => {}
+		_ => return Err(Unsupported("`live_diff` sends patches of the stored row, so it reads a table: take it on `Surreal.from(table)` with filters only"))
+	}
+	lets = lets_of(params)?
+	param = Translate.variable
+	now = all_of(q.filters.map_try(|f| f(Now, param))?)?
+	Ok(DiffWatch.({ lets, live: "LIVE SELECT DIFF FROM ${name}${where_text(now)?}" }))
+}
+
+patch_field : Patch(row), Code(row -> a) -> Try([Untouched, Set(a), Unset, Inside], Error) where [a.Cbor.Readable]
+patch_field = |Patch.(p), path| {
+	steps = Translate.path_of(path.graph())?
+	pointer = steps.map_try(
+		|step| match step {
+			Field(name) => Ok(name)
+			Each => Err(Unsupported("a field of a patch is one field, not each item of a list"))
+		},
+	)?
+	last = p.ops.keep_if(|op| op_reaches(Diff.path_of(op), pointer)).last()
+	match last {
+		Err(_) => Ok(Untouched)
+		Ok(Remove(at)) => Ok(if (at.len() == pointer.len()) Unset else Inside)
+		Ok(Change(_, _)) => Ok(Inside)
+		Ok(Add(at, value)) | Ok(Replace(at, value)) =>
+			if at.len() > pointer.len() {
+				Ok(Inside)
+			} else {
+				match value_at(value, pointer.drop_first(at.len())) {
+					Ok(inner) => row_of(inner).map_ok(|v| Set(v))
+					Err(Absent) => Ok(Unset)
+				}
+			}
+	}
+}
+
+## The error of a public call: `SurrealErr(e)`, a tag that `?` mixes
+## with the errors of other calls.
+wrapped : Try(a, Error) -> Try(a, [SurrealErr(Error)])
+wrapped = |built| match built {
+	Ok(a) => Ok(a)
+	Err(e) => Err(SurrealErr(e))
+}
+
+## The plain error of a public call, for the code inside the package.
+unwrapped : Try(a, [SurrealErr(Error)]) -> Try(a, Error)
+unwrapped = |built| match built {
+	Ok(a) => Ok(a)
+	Err(SurrealErr(e)) => Err(e)
 }

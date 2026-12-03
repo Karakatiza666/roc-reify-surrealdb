@@ -129,7 +129,7 @@ bare_file = plan_to(v2_bare).to_file("0002_size", DropData)
 
 expect bare_file.contains("\n-- reify: edit write the value that the rows of `bin` get for `size` in place of NONE; then remove this line\nDEFINE FIELD OVERWRITE size ON bin TYPE int MIGRATE EXISTING ROWS AS m_${seed}_bin_size USING NONE;\n")
 expect bare_file.contains("\n-- warning: `bin.size` has no DEFAULT: write the value for the rows that are there\n")
-expect Surreal.migration("0002_size", bare_file).map_ok(|m| m.name()) == Err(Migration({ name: "0002_size", problem: Edit }))
+expect Surreal.migration("0002_size", bare_file).map_ok(|m| m.name()) == Err(SurrealErr(Migration({ name: "0002_size", problem: Edit })))
 
 # After the edit, the file reads.
 edited : Str
@@ -142,19 +142,19 @@ expect Surreal.migration("0002_size", edited).map_ok(|m| (m.sections(), m.checks
 expect Surreal.migration("0003_other", edited).is_err()
 expect Surreal.migration("0002_size", "DEFINE TABLE x;").is_err()
 expect Surreal.migration("0002_size", "-- reify-surrealdb migration 0002_size\nDEFINE TABLE x;").is_err()
-expect Surreal.migration("0002_size", "-- reify-surrealdb migration 0002_size target V4\nBEGIN;\nDEFINE TABLE x;\nCOMMIT;") == Err(Migration({ name: "0002_size", problem: Text("a file has no BEGIN, COMMIT or CANCEL: the runner makes each section one transaction") }))
+expect Surreal.migration("0002_size", "-- reify-surrealdb migration 0002_size target V4\nBEGIN;\nDEFINE TABLE x;\nCOMMIT;") == Err(SurrealErr(Migration({ name: "0002_size", problem: Text("a file has no BEGIN, COMMIT or CANCEL: the runner makes each section one transaction") })))
 expect
 	match Surreal.migration("0002_size", "-- reify-surrealdb migration 0002_size target V4\nupdate Bin:1 SET size = 2;\nDEFINE INDEX OVERWRITE i ON Bin FIELDS size;") {
-		Err(Migration({ problem: Text(why), .. })) => why.starts_with("section 1 defines an index on `Bin` and writes to it")
+		Err(SurrealErr(Migration({ problem: Text(why), .. }))) => why.starts_with("section 1 defines an index on `Bin` and writes to it")
 		_ => Bool.False
 	}
 expect Surreal.migration("0002_size", "-- reify-surrealdb migration 0002_size target V4\nUPDATE bin:1 SET size = 2;\n-- reify: commit\nDEFINE INDEX OVERWRITE i ON bin FIELDS size;").map_ok(|m| m.sections()) == Ok(2)
-expect Surreal.migration("0002_size", "-- reify-surrealdb migration 0002_size from x\nDEFINE TABLE x;") == Err(Migration({ name: "0002_size", problem: Text("the header has no `target V4`") }))
+expect Surreal.migration("0002_size", "-- reify-surrealdb migration 0002_size from x\nDEFINE TABLE x;") == Err(SurrealErr(Migration({ name: "0002_size", problem: Text("the header has no `target V4`") })))
 
 # A file of 0.0.3 or before for SurrealDB 3 (`target V3`) is refused,
 # also with no statement that SurrealDB 4 refuses.
-expect Surreal.migration("0002_size", "-- reify-surrealdb migration 0002_size target V3 from x\nDEFINE TABLE x;") == Err(Migration({ name: "0002_size", problem: Legacy }))
-expect Surreal.migration("0002_size", "-- reify-surrealdb migration 0002_size target V3\nUPDATE bin:1 SET size = 2;\nDEFINE INDEX OVERWRITE i ON bin FIELDS size;") == Err(Migration({ name: "0002_size", problem: Legacy }))
+expect Surreal.migration("0002_size", "-- reify-surrealdb migration 0002_size target V3 from x\nDEFINE TABLE x;") == Err(SurrealErr(Migration({ name: "0002_size", problem: Legacy })))
+expect Surreal.migration("0002_size", "-- reify-surrealdb migration 0002_size target V3\nUPDATE bin:1 SET size = 2;\nDEFINE INDEX OVERWRITE i ON bin FIELDS size;") == Err(SurrealErr(Migration({ name: "0002_size", problem: Legacy })))
 # A file of 0.0.2 or 0.0.3 for SurrealDB 4 reads as it is, with its checksum.
 expect Surreal.migration("0001_init", "-- reify-surrealdb migration 0001_init target V4 from x\nDEFINE TABLE x;").map_ok(|m| m.checksum()) == Ok(Crypto.SHA256.hash("-- reify-surrealdb migration 0001_init target V4 from x\nDEFINE TABLE x;".to_utf8()).to_hex())
 
@@ -168,7 +168,7 @@ expect Surreal.plan("", v2).map_ok(|p| Surreal.migration("0003_base", p.replacin
 expect Surreal.check(plan_to(v2).snapshot(DropData), v2) == Ok({ pending_drops: [] })
 expect
 	match Surreal.check(snap1, v2) {
-		Err(Migration({ problem: Unplanned(statements), .. })) => statements.len()
+		Err(SurrealErr(Migration({ problem: Unplanned(statements), .. }))) => statements.len()
 		_ => 0
 	}
 	== 2

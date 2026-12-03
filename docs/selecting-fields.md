@@ -216,7 +216,7 @@ The whole row `Surreal.from(patients).select(|p| p)` gives `SELECT age, chip, re
 
 ## Shapes a projection cannot have
 
-The function compiles, but `to_surql` and `prepare` give `Err(Unsupported(why))`. The text is from a real run.
+The function compiles, but `to_surql` and `prepare` give `Err(SurrealErr(Unsupported(why)))`. The text is from a real run.
 
 | Shape | Message (`why`) | Write instead |
 | --- | --- | --- |

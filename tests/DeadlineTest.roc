@@ -144,7 +144,7 @@ shown = |got| match got.next {
 }
 
 ## `next_within!` of 50 ms, four times, on a session over `Transport.websocket_timed`.
-timed_checks! : {} => Try(List(Verdict), Surreal.Error)
+timed_checks! : {} => Try(List(Verdict), [SurrealErr(Surreal.Error)])
 timed_checks! = |{}| {
 	opened = Surreal.Session.open!(timed(opening.concat([Quiet, Frame(notice_2)])), login)?
 	started = opened.live!(watch_a)?
@@ -164,7 +164,7 @@ timed_checks! = |{}| {
 
 ## `next_within!` on a session over `Transport.websocket`: an `Unsupported`
 ## error that names `websocket_timed`, with the notice still in the inbox.
-plain_checks! : {} => Try(List(Verdict), Surreal.Error)
+plain_checks! : {} => Try(List(Verdict), [SurrealErr(Surreal.Error)])
 plain_checks! = |{}| {
 	opened = Surreal.Session.open!(plain(opening), login)?
 	started = opened.live!(watch_a)?
@@ -177,21 +177,21 @@ plain_checks! = |{}| {
 }
 
 ## A server that chooses `cbor`, not `cbor.2`: `Session.open!` refuses it.
-v1_checks! : {} => Try(List(Verdict), Surreal.Error)
+v1_checks! : {} => Try(List(Verdict), [SurrealErr(Surreal.Error)])
 v1_checks! = |{}| {
 	opened = Surreal.Session.open!(Surreal.Transport.websocket(connect_v1(opening), ops, "ws://scripted"), login)
 	Ok([verdict("a server that chooses cbor is refused", text_of(opened) == Str.inspect(Wire("the server did not choose the WebSocket subprotocol `cbor.2`")), text_of(opened))])
 }
 
-text_of : Try(a, Surreal.Error) -> Str
+text_of : Try(a, [SurrealErr(Surreal.Error)]) -> Str
 text_of = |got| match got {
-	Err(e) => Str.inspect(e)
+	Err(SurrealErr(e)) => Str.inspect(e)
 	Ok(_) => "a result"
 }
 
-unsupported_timed : Try(a, Surreal.Error) -> Bool
+unsupported_timed : Try(a, [SurrealErr(Surreal.Error)]) -> Bool
 unsupported_timed = |got| match got {
-	Err(Unsupported(why)) => why.contains("Transport.websocket_timed")
+	Err(SurrealErr(Unsupported(why))) => why.contains("Transport.websocket_timed")
 	_ => Bool.False
 }
 

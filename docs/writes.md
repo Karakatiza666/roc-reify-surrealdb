@@ -52,7 +52,7 @@ Real results of running `create` twice, and `replace` for a key that has no row:
 
 ```text
 create:        Ok([{ id: "jon", name: "Jon Berg", .. }])
-create again:  Err(Server(Exists({ message: "Database record `owner:jon` already exists", name: "owner:jon", what: "Record" })))
+create again:  Err(SurrealErr(Server(Exists({ message: "Database record `owner:jon` already exists", name: "owner:jon", what: "Record" }))))
 replace, no row: Ok([])
 ```
 
@@ -84,7 +84,7 @@ INSERT RELATION INTO treats [{ in: vet:⟨sam⟩, id: 'e2', primary: false, sinc
 COMMIT;
 ```
 
-The schema checks both ends (`ENFORCED`). Write the vets and patients first. An edge to a row that does not exist gives `Err(Server(NotFound({ .. what: "Record" })))`. See [Edge tables](links-and-graphs.md#edge-tables).
+The schema checks both ends (`ENFORCED`). Write the vets and patients first. An edge to a row that does not exist gives `Err(SurrealErr(Server(NotFound({ .. what: "Record" }))))`. See [Edge tables](links-and-graphs.md#edge-tables).
 
 A view is read-only. Every write on a view is refused when you build it: ``Unsupported("`reading_roll` is a view, and a view is read-only")``.
 
@@ -273,7 +273,7 @@ On a tally with `meta: { a: 1, b: 2 }`, the merge stored `meta: { a: 9, b: 2 }`.
 
 | Rule | Detail |
 | --- | --- |
-| The server checks the fields | The record type is free, so a wrong field is not a compile error. A field that the table does not have, such as `{ nope: "y" }`, gives `Err(Server(Other({ kind: "Internal", message: "Found field 'nope', but no such field exists for table 'tally'" })))` |
+| The server checks the fields | The record type is free, so a wrong field is not a compile error. A field that the table does not have, such as `{ nope: "y" }`, gives `Err(SurrealErr(Server(Other({ kind: "Internal", message: "Found field 'nope', but no such field exists for table 'tally'" }))))` |
 | `id` is refused | ``Unsupported("a merge cannot change `id`, the record key")`` when you build it |
 | Do not merge a union field | A merged union keeps the keys of its old arm. Use `set_at` |
 | To remove an optional field | Use `set_at` with `Err(Missing)` |
@@ -369,7 +369,7 @@ Run the `Prepared` with `session.run!`. The result is a `List(row)`, or a `List(
 # Fragment: uses `session`, `owners` and `renamed` from above.
 built = renamed?
 out = session.run!(built)
-# out.result : Try(List(Owner), Surreal.Error)
+# out.result : Try(List(Owner), [SurrealErr(Surreal.Error)])
 ```
 
 To run several writes as one unit, join them with `begin` and `then`, or give a list of them to `Surreal.transaction`. See [Transactions](sessions.md#transactions).

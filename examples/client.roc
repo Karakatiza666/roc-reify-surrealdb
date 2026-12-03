@@ -231,7 +231,7 @@ KennelLine : { label : Str, carers : U64 }
 
 ## A new label for a kennel, then the kennel read back: two `LET`s, an
 ## update and a query, in one request.
-relabel : Surreal.Prepared((Try(List(Kennel), Surreal.Error), Try(List(KennelLine), Surreal.Error)))
+relabel : Surreal.Prepared((Try(List(Kennel), [SurrealErr(Surreal.Error)]), Try(List(KennelLine), [SurrealErr(Surreal.Error)])))
 relabel = relabel_write.then(relabel_read)
 
 relabel_write : Surreal.Prepared(List(Kennel))
@@ -256,7 +256,7 @@ Payment : { id : Str, pay : Pay }
 payments : Surreal.Table(Payment)
 payments = Surreal.table("payment")
 
-payment_schema : Try(Str, Surreal.Error)
+payment_schema : Try(Str, [SurrealErr(Surreal.Error)])
 payment_schema = Surreal.schema([payments.define().done()])
 
 paid : List(Payment)
@@ -299,7 +299,7 @@ Kinds : { id : Str, re : Surreal.Regex, big : Surreal.BigDecimal, day : Surreal.
 kinds : Surreal.Table(Kinds)
 kinds = Surreal.table("kinds")
 
-kind_schema : Try(Str, Surreal.Error)
+kind_schema : Try(Str, [SurrealErr(Surreal.Error)])
 kind_schema = Surreal.schema([kinds.define().done()])
 
 ## A value of a constructor that cannot fail here.
@@ -358,7 +358,7 @@ loose_row = { id: "l", tiny: -128, small: 255, mid: -300, word: 65535, wide: -70
 types_of! : Run, Str, Str, List(Str) => Try(Run, Str)
 types_of! = |run, name, query, want| {
 	done = Surreal.Unchecked.query!(run.session, query).map_err(Str.inspect)?
-	got : Try({ result : List({ result : List(List(Str)) }) }, Surreal.Error)
+	got : Try({ result : List({ result : List(List(Str)) }) }, [SurrealErr(Surreal.Error)])
 	got = Surreal.Unchecked.decode(done.reply)
 	match got.map_ok(|r| r.result.map(|s| s.result)) {
 		Ok([[types]]) if types == want => {
@@ -398,7 +398,7 @@ bins = Surreal.table("bin")
 placements : Surreal.Table(Placement)
 placements = Surreal.table("placement")
 
-place_schema : Try(Str, Surreal.Error)
+place_schema : Try(Str, [SurrealErr(Surreal.Error)])
 place_schema = Surreal.schema(place_defs)
 
 ## A bin's label is unique: a second bin with it is the server's `Unique`
@@ -424,7 +424,7 @@ bin_rows : Surreal.Prepared(List(Bin))
 bin_rows = Surreal.from(bins).ready()
 
 ## Two prepared statements in one request, each on its own (`then`).
-batch : Surreal.Prepared(a), Surreal.Prepared(b) -> Surreal.Prepared((Try(a, Surreal.Error), Try(b, Surreal.Error)))
+batch : Surreal.Prepared(a), Surreal.Prepared(b) -> Surreal.Prepared((Try(a, [SurrealErr(Surreal.Error)]), Try(b, [SurrealErr(Surreal.Error)])))
 batch = |first, second| first.then(second)
 
 ## Two prepared statements in one transaction.
@@ -443,7 +443,7 @@ twin_in_transaction = atomic(bins.create(side_bin), bins.insert([low_bin, twin_b
 
 ## The same create of a twin, then the bins, on their own: the create
 ## fails, and the read has its rows.
-twin_then_rows : Surreal.Prepared((Try(List(Bin), Surreal.Error), Try(List(Bin), Surreal.Error)))
+twin_then_rows : Surreal.Prepared((Try(List(Bin), [SurrealErr(Surreal.Error)]), Try(List(Bin), [SurrealErr(Surreal.Error)])))
 twin_then_rows = batch(bins.create(twin_bin), bin_rows)
 
 ## A create, an insert and the bins after them, in one transaction.
@@ -478,10 +478,10 @@ loose_defs = [bins.define().done(), placements.define().done()]
 ## plan from the snapshot of `old` (its `Surreal.schema` text) to `new`
 ## has one section here. An app runs migration files with
 ## `Session.migrate!` (see `migrate.roc`); a test runs a plan directly.
-migrate : List(Surreal.Defined), List(Surreal.Defined) -> Try(Surreal.Prepared({}), Surreal.Error)
+migrate : List(Surreal.Defined), List(Surreal.Defined) -> Try(Surreal.Prepared({}), [SurrealErr(Surreal.Error)])
 migrate = |old, new| match Surreal.plan(Surreal.schema(old)?, new)?.prepare(DropData)? {
 	[one] => Ok(one)
-	_ => Err(Unsupported("this migration is not one section"))
+	_ => Err(SurrealErr(Unsupported("this migration is not one section")))
 }
 
 ## A row at bin `b1`, aisle `d`, slot 2, since the start of the day.
@@ -561,7 +561,7 @@ task_reads = Surreal.table("task")
 handovers : Surreal.Table(Handover)
 handovers = Surreal.relation("handover", shifts, shifts)
 
-shift_schema : Try(Str, Surreal.Error)
+shift_schema : Try(Str, [SurrealErr(Surreal.Error)])
 shift_schema = Surreal.schema(
 	[
 		shifts.define().default_by(|s| s.id, |_| Surreal.Rand.ulid()).done(),
@@ -619,7 +619,7 @@ Verdict : { agrees : Bool, text : Str }
 
 ## The verdict on a result that is not an error: `same` compares it, and
 ## `brief` is the text of a result that agrees.
-judge : Try(a, Surreal.Error), a, (a, a -> Bool), (a -> Str) -> Verdict
+judge : Try(a, [SurrealErr(Surreal.Error)]), a, (a, a -> Bool), (a -> Str) -> Verdict
 judge = |got, want, same, brief| match got {
 	Ok(value) if same(value, want) => { agrees: Bool.True, text: brief(value) }
 	Ok(value) => { agrees: Bool.False, text: "${Str.inspect(value)}, Roc computes ${Str.inspect(want)}" }
@@ -630,15 +630,15 @@ row_count : List(a) -> Str
 row_count = |rows| if (rows.len() == 1) "1 row" else "${rows.len().to_str()} rows"
 
 ## The rows agree as a multiset, compared as text.
-same_rows : List(a) -> (Try(List(a), Surreal.Error) -> Verdict)
+same_rows : List(a) -> (Try(List(a), [SurrealErr(Surreal.Error)]) -> Verdict)
 same_rows = |want| |got| judge(got, want, |x, y| same_texts(x.map(Str.inspect), y.map(Str.inspect)), row_count)
 
 ## The row of one key, or `NotFound`, agrees.
-same_one : Try(a, [NotFound]) -> (Try(Try(a, [NotFound]), Surreal.Error) -> Verdict)
+same_one : Try(a, [NotFound]) -> (Try(Try(a, [NotFound]), [SurrealErr(Surreal.Error)]) -> Verdict)
 same_one = |want| |got| judge(got, want, |x, y| Str.inspect(x) == Str.inspect(y), |found| if (found.is_ok()) "the row" else "no row")
 
 ## The rows agree in this order.
-ordered_rows : List(a) -> (Try(List(a), Surreal.Error) -> Verdict)
+ordered_rows : List(a) -> (Try(List(a), [SurrealErr(Surreal.Error)]) -> Verdict)
 ordered_rows = |want| |got| judge(got, want, |x, y| Str.inspect(x) == Str.inspect(y), Str.inspect)
 
 ## Two verdicts as one: it agrees when both agree.
@@ -646,7 +646,7 @@ joined : Verdict, Verdict -> Verdict
 joined = |a, b| { agrees: a.agrees and b.agrees, text: "${a.text}, then ${b.text}" }
 
 ## Each result of a pair agrees with its verdict.
-pair_of : (Try(a, Surreal.Error) -> Verdict), (Try(b, Surreal.Error) -> Verdict) -> (Try((a, b), Surreal.Error) -> Verdict)
+pair_of : (Try(a, [SurrealErr(Surreal.Error)]) -> Verdict), (Try(b, [SurrealErr(Surreal.Error)]) -> Verdict) -> (Try((a, b), [SurrealErr(Surreal.Error)]) -> Verdict)
 pair_of = |first, second| |got| match got {
 	Ok((a, b)) => joined(first(Ok(a)), second(Ok(b)))
 	Err(e) => { agrees: Bool.False, text: Str.inspect(e) }
@@ -654,7 +654,7 @@ pair_of = |first, second| |got| match got {
 
 ## Each result of a batch (`Prepared.then`), with its own error, agrees
 ## with its verdict.
-each_of : (Try(a, Surreal.Error) -> Verdict), (Try(b, Surreal.Error) -> Verdict) -> (Try((Try(a, Surreal.Error), Try(b, Surreal.Error)), Surreal.Error) -> Verdict)
+each_of : (Try(a, [SurrealErr(Surreal.Error)]) -> Verdict), (Try(b, [SurrealErr(Surreal.Error)]) -> Verdict) -> (Try((Try(a, [SurrealErr(Surreal.Error)]), Try(b, [SurrealErr(Surreal.Error)])), [SurrealErr(Surreal.Error)]) -> Verdict)
 each_of = |first, second| |got| match got {
 	Ok((a, b)) => joined(first(a), second(b))
 	Err(e) => { agrees: Bool.False, text: Str.inspect(e) }
@@ -663,7 +663,7 @@ each_of = |first, second| |got| match got {
 ## The rows that a write made agree with `want` in its order, and each
 ## has a key of the table that `shape` accepts, which `kind` names, and
 ## another key than the others.
-made_rows : Str, List(new), (Str -> Bool), Str -> (Try(List(Surreal.Created(row, new)), Surreal.Error) -> Verdict)
+made_rows : Str, List(new), (Str -> Bool), Str -> (Try(List(Surreal.Created(row, new)), [SurrealErr(Surreal.Error)]) -> Verdict)
 made_rows = |table, want, shape, kind| |got| match got {
 	Ok(rows) => {
 		keys = rows.map(|r| r.id.key())
@@ -682,27 +682,27 @@ facts : Vital -> Str
 facts = |v| "${vitals.ref(v).map_ok(|r| r.to_str()) ?? "?"} pulse ${v.pulse.to_str()} temp_c ${v.temp_c.to_str()} fevered ${Str.inspect(v.fevered)}"
 
 ## The readings agree as a multiset of their texts. A `TimeKey` has no `==`.
-same_readings : List(Vital) -> (Try(List(Vital), Surreal.Error) -> Verdict)
+same_readings : List(Vital) -> (Try(List(Vital), [SurrealErr(Surreal.Error)]) -> Verdict)
 same_readings = |want| |got| judge(got, want, |x, y| same_texts(x.map(facts), y.map(facts)), |rows| Str.join_with(rows.map(facts), "; "))
 
 ## The server refuses the statement with the error that `expected`
 ## accepts, which `what` describes.
-refused : (Surreal.ServerError -> Bool), Str -> (Try(a, Surreal.Error) -> Verdict)
+refused : (Surreal.ServerError -> Bool), Str -> (Try(a, [SurrealErr(Surreal.Error)]) -> Verdict)
 refused = |expected, what| |got| match got {
-	Err(Server(e)) if expected(e) => { agrees: Bool.True, text: "Server(${Str.inspect(e)})" }
+	Err(SurrealErr(Server(e))) if expected(e) => { agrees: Bool.True, text: "Server(${Str.inspect(e)})" }
 	other => { agrees: Bool.False, text: "${Str.inspect(other)}, Roc expects ${what}" }
 }
 
 ## The transaction failed at the part `at`, with the error that
 ## `expected` accepts.
-aborted : U64, (Surreal.ServerError -> Bool), Str -> (Try(a, Surreal.Error) -> Verdict)
+aborted : U64, (Surreal.ServerError -> Bool), Str -> (Try(a, [SurrealErr(Surreal.Error)]) -> Verdict)
 aborted = |at, expected, what| |got| match got {
-	Err(Aborted(a)) if a.at == at and expected(a.error) => { agrees: Bool.True, text: "Aborted(${Str.inspect(a)})" }
+	Err(SurrealErr(Aborted(a))) if a.at == at and expected(a.error) => { agrees: Bool.True, text: "Aborted(${Str.inspect(a)})" }
 	other => { agrees: Bool.False, text: "${Str.inspect(other)}, Roc expects `Aborted` at ${at.to_str()} with ${what}" }
 }
 
 ## A statement with no result ran.
-applied : Try({}, Surreal.Error) -> Verdict
+applied : Try({}, [SurrealErr(Surreal.Error)]) -> Verdict
 applied = |got| match got {
 	Ok({}) => { agrees: Bool.True, text: "applied" }
 	Err(e) => { agrees: Bool.False, text: Str.inspect(e) }
@@ -763,7 +763,7 @@ Run : { session : Surreal.Session, failures : U64, record : [Keep(Str), Drop] }
 ## error in the result, and the session goes on; a `Transport` or
 ## `WebSocket` error ends
 ## the run.
-send! : Run, Str, Surreal.Prepared(out) => Try({ session : Surreal.Session, result : Try(out, Surreal.Error) }, Str)
+send! : Run, Str, Surreal.Prepared(out) => Try({ session : Surreal.Session, result : Try(out, [SurrealErr(Surreal.Error)]) }, Str)
 send! = |run, name, prepared| match run.record {
 	Keep(folder) => {
 		match prepared.request() {
@@ -779,19 +779,19 @@ send! = |run, name, prepared| match run.record {
 }
 
 ## A result, unless the connection failed.
-going : { session : Surreal.Session, result : Try(out, Surreal.Error) } -> Try({ session : Surreal.Session, result : Try(out, Surreal.Error) }, Str)
+going : { session : Surreal.Session, result : Try(out, [SurrealErr(Surreal.Error)]) } -> Try({ session : Surreal.Session, result : Try(out, [SurrealErr(Surreal.Error)]) }, Str)
 going = |done| match done.result {
-	Err(Transport(why)) => Err(why)
-	Err(WebSocket(why)) => Err(Str.inspect(why))
+	Err(SurrealErr(Transport(why))) => Err(why)
+	Err(SurrealErr(WebSocket(why))) => Err(Str.inspect(why))
 	_ => Ok(done)
 }
 
 ## Runs one prepared statement, and prints its result with the verdict.
-check! : Run, Str, Surreal.Prepared(out), (Try(out, Surreal.Error) -> Verdict) => Try(Run, Str)
+check! : Run, Str, Surreal.Prepared(out), (Try(out, [SurrealErr(Surreal.Error)]) -> Verdict) => Try(Run, Str)
 check! = |run, name, prepared, verdict| kept!(run, name, prepared, verdict).map_ok(|done| done.run)
 
 ## [check!] that also gives the result to the steps after it.
-kept! : Run, Str, Surreal.Prepared(out), (Try(out, Surreal.Error) -> Verdict) => Try({ run : Run, result : Try(out, Surreal.Error) }, Str)
+kept! : Run, Str, Surreal.Prepared(out), (Try(out, [SurrealErr(Surreal.Error)]) -> Verdict) => Try({ run : Run, result : Try(out, [SurrealErr(Surreal.Error)]) }, Str)
 kept! = |run, name, prepared, verdict| {
 	sent = send!(run, name, prepared)?
 	Ok({ run: tell!(run, sent.session, name, verdict(sent.result))?, result: sent.result })
@@ -799,7 +799,7 @@ kept! = |run, name, prepared, verdict| {
 
 ## [check!] of a statement that may not be built, such as a section of a
 ## migration plan.
-check_try! : Run, Str, Try(Surreal.Prepared(out), Surreal.Error), (Try(out, Surreal.Error) -> Verdict) => Try(Run, Str)
+check_try! : Run, Str, Try(Surreal.Prepared(out), [SurrealErr(Surreal.Error)]), (Try(out, [SurrealErr(Surreal.Error)]) -> Verdict) => Try(Run, Str)
 check_try! = |run, name, built, verdict| match built {
 	Ok(prepared) => check!(run, name, prepared, verdict)
 	Err(e) => tell!(run, run.session, name, verdict(Err(e)))
@@ -852,7 +852,7 @@ tell! = |run, session, name, judged|
 ## Two requests sent before either reply is read, and their replies read
 ## the last first. Over a WebSocket both are in flight together; over
 ## HTTP, `send!` waits for each reply and keeps it in the inbox.
-pipelined! : Run, Surreal.Prepared(a), (Try(a, Surreal.Error) -> Verdict), Surreal.Prepared(b), (Try(b, Surreal.Error) -> Verdict) => Try(Run, Str)
+pipelined! : Run, Surreal.Prepared(a), (Try(a, [SurrealErr(Surreal.Error)]) -> Verdict), Surreal.Prepared(b), (Try(b, [SurrealErr(Surreal.Error)]) -> Verdict) => Try(Run, Str)
 pipelined! = |run, first, first_verdict, second, second_verdict| {
 	sent_one = run.session.send!(first).map_err(Str.inspect)?
 	sent_two = sent_one.session.send!(second).map_err(Str.inspect)?
@@ -877,7 +877,7 @@ watch_over_http! = |run|
 		Ok(run)
 	} else {
 		judged = match run.session.live!(carer_watch) {
-			Err(Unsupported(why)) => { agrees: Bool.True, text: "Unsupported(${why})" }
+			Err(SurrealErr(Unsupported(why))) => { agrees: Bool.True, text: "Unsupported(${why})" }
 			Ok(_) => { agrees: Bool.False, text: "a watch started on a session over HTTP" }
 			Err(e) => { agrees: Bool.False, text: "${Str.inspect(e)}, Roc expects an `Unsupported` error" }
 		}
@@ -906,13 +906,13 @@ watch_idle! = |run|
 
 ## Runs a script of statements with no rows, such as a schema. The line
 ## is `ok` when each statement is OK.
-script! : Run, Str, Try(Str, Surreal.Error) => Try(Run, Str)
+script! : Run, Str, Try(Str, [SurrealErr(Surreal.Error)]) => Try(Run, Str)
 script! = |run, name, text| {
 	done = match text {
 		Ok(script) => Surreal.Unchecked.query!(run.session, script).map_err(Str.inspect)?
 		Err(e) => return Err("${name}: ${Str.inspect(e)}")
 	}
-	statuses : Try({ result : List({ status : Str, result : Try(Str, [Missing]) }) }, Surreal.Error)
+	statuses : Try({ result : List({ status : Str, result : Try(Str, [Missing]) }) }, [SurrealErr(Surreal.Error)])
 	statuses = Surreal.Unchecked.decode(done.reply)
 	match statuses {
 		Ok(reply) if reply.result.all(|s| s.status == "OK") => {
@@ -1079,7 +1079,7 @@ no_totals : Surreal.Prepared(VitalTotals)
 no_totals = Surreal.from(vitals).filter(|v| v.pulse > 1000).totals(vital_totals).ready()
 
 ## The one row of totals agrees, compared as text (`NaN` is not `NaN`).
-same_total : a -> (Try(a, Surreal.Error) -> Verdict)
+same_total : a -> (Try(a, [SurrealErr(Surreal.Error)]) -> Verdict)
 same_total = |want| |got| judge(got, want, |x, y| Str.inspect(x) == Str.inspect(y), Str.inspect)
 
 totals! : Run => Try(Run, Str)
@@ -1113,7 +1113,7 @@ accounts = Surreal.access("account")
 ## A user reads its own row, without the hash of its password. A memo is
 ## read by its owner, and by every user when it is shared; only its
 ## owner writes it, and the text of a shared memo stays as it is.
-account_schema : Try(Str, Surreal.Error)
+account_schema : Try(Str, [SurrealErr(Surreal.Error)])
 account_schema = Surreal.schema(
 	[
 		users.define().unique(|u| u.email).permit([Select], |u| users.id(u.id) == users.auth()).deny_field(|u| u.pass, [Select]).done(),
@@ -1154,7 +1154,7 @@ retext : Str, Str -> Surreal.Prepared(List(Memo))
 retext = |key, text| memos.update_at(memos.id(key), |m| { ..m, text: text }).ready()
 
 ## One row, a key of a user.
-one_key : Try(List(Str), Surreal.Error) -> Verdict
+one_key : Try(List(Str), [SurrealErr(Surreal.Error)]) -> Verdict
 one_key = |got| match got {
 	Ok([key]) => { agrees: Bool.True, text: "1 key, ${key}" }
 	other => { agrees: Bool.False, text: "${Str.inspect(other)}, Roc expects the key of one user" }
@@ -1175,11 +1175,11 @@ owner_unseen = |e| match e {
 }
 
 ## A session opened with `as_who`, or the error.
-login! : [WebSocket, Http], Surreal.Login => Try(Try(Surreal.Session, Surreal.Error), Str)
+login! : [WebSocket, Http], Surreal.Login => Try(Try(Surreal.Session, [SurrealErr(Surreal.Error)]), Str)
 login! = |over, as_who| Ok(Surreal.Session.open!(transport(over), as_who))
 
 ## A login that agrees: a session with a token.
-signed! : Run, Str, [WebSocket, Http], Surreal.Login => Try({ run : Run, user : Try(Surreal.Session, Surreal.Error) }, Str)
+signed! : Run, Str, [WebSocket, Http], Surreal.Login => Try({ run : Run, user : Try(Surreal.Session, [SurrealErr(Surreal.Error)]) }, Str)
 signed! = |run, name, over, as_who| {
 	user = login!(over, as_who)?
 	judged = match user {
@@ -1194,7 +1194,7 @@ signed! = |run, name, over, as_who| {
 refused_login! : Run, Str, [WebSocket, Http], Surreal.Login => Try(Run, Str)
 refused_login! = |run, name, over, as_who| {
 	judged = match login!(over, as_who)? {
-		Err(Server(Denied(why))) => { agrees: Bool.True, text: "Server(Denied(${Str.inspect(why)}))" }
+		Err(SurrealErr(Server(Denied(why)))) => { agrees: Bool.True, text: "Server(Denied(${Str.inspect(why)}))" }
 		Ok(_) => { agrees: Bool.False, text: "a session, Roc expects `Denied`" }
 		Err(e) => { agrees: Bool.False, text: "${Str.inspect(e)}, Roc expects `Denied`" }
 	}
@@ -1203,7 +1203,7 @@ refused_login! = |run, name, over, as_who| {
 
 ## [kept!] in the session of a user: the run goes on in its own session,
 ## and the user's session after the step comes back.
-as! : Run, Surreal.Session, Str, Surreal.Prepared(out), (Try(out, Surreal.Error) -> Verdict) => Try({ run : Run, user : Surreal.Session, result : Try(out, Surreal.Error) }, Str)
+as! : Run, Surreal.Session, Str, Surreal.Prepared(out), (Try(out, [SurrealErr(Surreal.Error)]) -> Verdict) => Try({ run : Run, user : Surreal.Session, result : Try(out, [SurrealErr(Surreal.Error)]) }, Str)
 as! = |run, user, name, prepared, verdict| {
 	done = kept!({ ..run, session: user }, name, prepared, verdict)?
 	Ok({ run: { ..done.run, session: run.session }, user: done.run.session, result: done.result })
@@ -1316,7 +1316,7 @@ case_text = case_notes.text_index(|n| n.body, case_terms)
 case_vectors : Surreal.VectorIndex(CaseNote)
 case_vectors = case_notes.vector_index(|n| n.embedding, { dimension: 2, distance: Euclidean })
 
-case_schema : Try(Str, Surreal.Error)
+case_schema : Try(Str, [SurrealErr(Surreal.Error)])
 case_schema = Surreal.schema([case_terms.define(), case_notes.define().text_index(case_text).vector_index(case_vectors).done()])
 
 seed_case_notes : List(CaseNote)
@@ -1359,7 +1359,7 @@ nearest_notes = |rows, k| rows
 ## The rows of a search: the notes that the analyzer keeps, as Roc
 ## computes them, each with a score above 0, the best first, and the
 ## highlights as written. The score has no Roc meaning.
-ranked : List(Ranked) -> (Try(List(Ranked), Surreal.Error) -> Verdict)
+ranked : List(Ranked) -> (Try(List(Ranked), [SurrealErr(Surreal.Error)]) -> Verdict)
 ranked = |want| |got| {
 	kept = seed_case_notes.keep_if(|n| case_terms.matches(n.body, "fever")).map(|n| n.id)
 	same : List(Ranked), List(Ranked) -> Bool
@@ -1395,7 +1395,7 @@ Tally : { id : Str, label : Str, hits : I64, meta : { a : I64, b : I64 }, tags :
 tallies : Surreal.Table(Tally)
 tallies = Surreal.table("tally")
 
-tally_schema : Try(Str, Surreal.Error)
+tally_schema : Try(Str, [SurrealErr(Surreal.Error)])
 tally_schema = Surreal.schema([tallies.define().done()])
 
 tally : Str, Str, I64 -> Tally

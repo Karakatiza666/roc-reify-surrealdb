@@ -115,8 +115,8 @@ purchased_def =
 script_of : List(Surreal.Defined) -> List(Str)
 script_of = |defs| match Surreal.schema(defs) {
 	Ok(text) => text.split_on("\n")
-	Err(BadSchema(why)) => ["BadSchema: ${why}"]
-	Err(Unsupported(why)) => ["Unsupported: ${why}"]
+	Err(SurrealErr(BadSchema(why))) => ["BadSchema: ${why}"]
+	Err(SurrealErr(Unsupported(why))) => ["Unsupported: ${why}"]
 	Err(other) => ["Session: ${Str.inspect(other)}"]
 }
 
@@ -172,8 +172,8 @@ lines_with = |defs, part| script_of(defs).keep_if(|line| line.contains(part))
 problem_of : List(Surreal.Defined) -> Str
 problem_of = |defs| match Surreal.schema(defs) {
 	Ok(_) => "ok"
-	Err(BadSchema(why)) => "BadSchema: ${why}"
-	Err(Unsupported(why)) => "Unsupported: ${why}"
+	Err(SurrealErr(BadSchema(why))) => "BadSchema: ${why}"
+	Err(SurrealErr(Unsupported(why))) => "Unsupported: ${why}"
 	Err(other) => "Session: ${Str.inspect(other)}"
 }
 
@@ -977,7 +977,7 @@ products_v2 : Surreal.Table(ProductV2)
 products_v2 = Surreal.table("product")
 
 ## The plan from the snapshot of `old` to `new`.
-plan_of : List(Surreal.Defined), List(Surreal.Defined) -> Try(Surreal.Plan, Surreal.Error)
+plan_of : List(Surreal.Defined), List(Surreal.Defined) -> Try(Surreal.Plan, [SurrealErr(Surreal.Error)])
 plan_of = |old, new| Surreal.plan(Surreal.schema(old)?, new)
 
 ## The start of the hash of the snapshot of `old`: the name of a `MIGRATE`.
@@ -992,7 +992,7 @@ moved_old = [customers.define().unique(|c| c.email).check("named", |c| c.name !=
 moved_new : List(Surreal.Defined)
 moved_new = [customers.define().done(), products_v2.define().default(|p| p.stock, 0).done()]
 
-moved : Try(Surreal.Plan, Surreal.Error)
+moved : Try(Surreal.Plan, [SurrealErr(Surreal.Error)])
 moved = plan_of(moved_old, moved_new)
 
 expect moved.map_ok(|m| m.dropped()) == Ok(["product.label"])

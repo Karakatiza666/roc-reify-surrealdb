@@ -84,7 +84,7 @@ fevered : Surreal.Watch(VitalLine)
 fevered = Surreal.from(vitals).filter(|v| fever_fn.call2(v.temp_c, v.pulse)).select(vital_line).ready_live(definitions)
 
 ## The patches of each write to a reading.
-vital_patches : Try(Surreal.DiffWatch(Vital), Surreal.Error)
+vital_patches : Try(Surreal.DiffWatch(Vital), [SurrealErr(Surreal.Error)])
 vital_patches = Surreal.from(vitals).live_diff({})
 
 Unattended : { label : Str, carers : U64 }
@@ -122,7 +122,7 @@ ida_watched = { id: "ida_w", from: carers.link("ida"), to: kennels.link("w"), le
 Write : [Kennel(Surreal.Edit(Kennel)), Care(Surreal.Edit(CaresFor)), Site(Surreal.Edit(Site)), Vital(Surreal.Edit(Vital)), Carer(Surreal.Edit(Carer)), Badge(Surreal.Edit(Badge))]
 
 ## One write and the notices that the Mirror predicts for it.
-Step(out) : { write : Write, notices : Try(List(Surreal.Notice(out)), Surreal.Error) }
+Step(out) : { write : Write, notices : Try(List(Surreal.Notice(out)), [SurrealErr(Surreal.Error)]) }
 
 kennel_step : Surreal.Edit(Kennel), List(CaresFor) -> Step(Unattended)
 kennel_step = |edit, edges| { write: Kennel(edit), notices: Surreal.Mirror.notices(kennels, edit, |k| no_carer((k, edges)), |k| unattended_line((k, edges))) }
@@ -319,7 +319,7 @@ unseen = |write| { write, notices: Ok([]) }
 reaching = |table, rows| rows.map_try(|r| table.ref(r).map_ok(|ref| { ref, row: r }))
 
 ## A write of a linked table, which reaches `rows` of the result's table.
-read_step : Write, Try(List({ ref : Surreal.Ref, row : m }), Surreal.Error), (Try(List({ ref : Surreal.Ref, row : m }), Surreal.Error) -> Try(List(Surreal.Notice(out)), Surreal.Error)) -> Step(out)
+read_step : Write, Try(List({ ref : Surreal.Ref, row : m }), [SurrealErr(Surreal.Error)]), (Try(List({ ref : Surreal.Ref, row : m }), [SurrealErr(Surreal.Error)]) -> Try(List(Surreal.Notice(out)), [SurrealErr(Surreal.Error)])) -> Step(out)
 read_step = |write, reached, notices_of| { write, notices: notices_of(reached) }
 
 ## A new name of the site and a carer that comes and goes send nothing,
@@ -441,7 +441,7 @@ change_line = |change| match change {
 
 ## The changes that the Mirror predicts for each group of writes, from the
 ## members of the snapshot.
-expected : Surreal.Members, List(List(Step(out))) -> Try(List(List(Surreal.Change(out))), Surreal.Error)
+expected : Surreal.Members, List(List(Step(out))) -> Try(List(List(Surreal.Change(out))), [SurrealErr(Surreal.Error)])
 expected = |members, groups| {
 	lists = groups.map_try(|steps| steps.map_try(|s| s.notices).map_ok(|each| each.join()))?
 	done = lists.fold(
@@ -498,7 +498,7 @@ await_write! = |session, sent| match sent {
 	Badge(ticket, prepared) => written(session.await!(ticket, prepared))
 }
 
-written : { session : Surreal.Session, result : Try(List(row), Surreal.Error) } -> Try(Surreal.Session, Str)
+written : { session : Surreal.Session, result : Try(List(row), [SurrealErr(Surreal.Error)]) } -> Try(Surreal.Session, Str)
 written = |got| match got.result {
 	Ok(_) => Ok(got.session)
 	Err(e) => Err("a write failed: ${Str.inspect(e)}")
@@ -593,7 +593,7 @@ check_watch! = |session, name, watch, groups| {
 }
 
 ## The patches of each write to a gauge.
-gauge_patches : Try(Surreal.DiffWatch(Gauge), Surreal.Error)
+gauge_patches : Try(Surreal.DiffWatch(Gauge), [SurrealErr(Surreal.Error)])
 gauge_patches = Surreal.from(gauges).live_diff({})
 
 gauge_steps : List(Surreal.Edit(Gauge))
@@ -658,7 +658,7 @@ check_gauges! = |session| {
 		}
 	}
 	kinds = Surreal.Unchecked.query!($copy, "SELECT VALUE [type::of(level), type::of(peak), type::of(day)] FROM gauge").map_err(Str.inspect)?
-	types : Try(Kinds, Surreal.Error)
+	types : Try(Kinds, [SurrealErr(Surreal.Error)])
 	types = Surreal.Unchecked.decode(kinds.reply)
 	want = [["u8", "u64", "date"]]
 	if types.map_ok(|t| t.result.map(|r| r.result)) == Ok([want]) {

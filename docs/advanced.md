@@ -57,7 +57,7 @@ A reply to a request that the server accepted has one entry for each statement, 
 Statements(a) : { result : List({ status : Str, result : a }) }
 
 made = Surreal.Unchecked.query!(session, "SELECT * FROM owner;")?
-rows : Try(Statements(List({ id : Surreal.Id(Owner), name : Str })), Surreal.Error)
+rows : Try(Statements(List({ id : Surreal.Id(Owner), name : Str })), [SurrealErr(Surreal.Error)])
 rows = Surreal.Unchecked.decode(made.reply)
 ```
 
@@ -77,7 +77,7 @@ sent = Surreal.Unchecked.send!(session, prepared.request()?)?
 card_rows = Surreal.Unchecked.result(sent.session, prepared, sent.reply)
 ```
 
-This is how `examples/client.roc`, `send!`, saves each reply to a file before it reads it. With the syntax error above, `result` gave `Err(Server(Parse(..)))`, and `decode` gave `Decode`. Use `result` when you have a `Prepared`. See [Server errors](errors.md#server-errors) for the tags.
+This is how `examples/client.roc`, `send!`, saves each reply to a file before it reads it. With the syntax error above, `result` gave `Err(SurrealErr(Server(Parse(..))))`, and `decode` gave `Decode`. Use `result` when you have a `Prepared`. See [Server errors](errors.md#server-errors) for the tags.
 
 ### What raw text does not do
 
@@ -113,9 +113,9 @@ SELECT * FROM pet WHERE name = 'Rex' FETCH owner
 | `to_surql()` | The text above |
 | `fetch(path, ..)` several times | One `FETCH` list: `FETCH customer, items[*].product` |
 | `limit(n)`, `start(n)` | Work as for any `Selected` |
-| `filter(f)`, `query()` | Work. A `filter` reads no field of the row, because the row has none. `fetch` before `query()` stays in the subquery. `select` after `query()` is `Err(Unsupported(..))`: a whole row is `Surreal.Unchecked.Row` |
+| `filter(f)`, `query()` | Work. A `filter` reads no field of the row, because the row has none. `fetch` before `query()` stays in the subquery. `select` after `query()` is `Err(SurrealErr(Unsupported(..)))`: a whole row is `Surreal.Unchecked.Row` |
 | `prepare(..)` | Compile error: `Surreal.Unchecked.Row` has no `parser_for` |
-| `live(..)` | `Err(Unsupported("a live query sends typed rows, and `Unchecked.select_star` has no row type; select the fields with `select`"))` |
+| `live(..)` | `Err(SurrealErr(Unsupported("a live query sends typed rows, and `Unchecked.select_star` has no row type; select the fields with `select`")))` |
 
 To read fields through a link with types, use a read row ([Read rows](links-and-graphs.md#read-rows)) or `get()` ([Read through a link](selecting-fields.md#read-through-a-link)). Both need no `FETCH`.
 
@@ -131,7 +131,7 @@ ok = owners.at(Surreal.Unchecked.id("owner", "jon")).select(|o| { name: o.name }
 no = owners.at(Surreal.Unchecked.id("vet", "jon")).select(|o| { name: o.name }).to_surql()
 ```
 
-`ok` is `Ok("SELECT name AS name FROM owner:⟨jon⟩")`. `no` is `Err(Unsupported("the id `vet:⟨jon⟩` is of the table `vet`, not of `owner`"))`.
+`ok` is `Ok("SELECT name AS name FROM owner:⟨jon⟩")`. `no` is `Err(SurrealErr(Unsupported("the id `vet:⟨jon⟩` is of the table `vet`, not of `owner`")))`.
 
 ## Extend the translator
 
@@ -171,8 +171,8 @@ Without the extension, or for a function that the extension does not cover, the 
 
 | Case | Result |
 | --- | --- |
-| `filter_with([], ..)` with `>` | `Err(Unsupported("in `filter_with`: `Temperature.is_gt` has no SurrealQL form"))` |
-| The extension above with `<` | `Err(Unsupported("in `filter_with`: `Temperature.is_lt` has no SurrealQL form"))` |
+| `filter_with([], ..)` with `>` | `Err(SurrealErr(Unsupported("in `filter_with`: `Temperature.is_gt` has no SurrealQL form")))` |
+| The extension above with `<` | `Err(SurrealErr(Unsupported("in `filter_with`: `Temperature.is_lt` has no SurrealQL form")))` |
 
 `Temperature.is_gt` and `Dec.is_gt` have two ids. The extension for the first never changes the meaning of `>` on a `Dec`.
 
@@ -203,7 +203,7 @@ With `jon : Owner` in the table `owners`, a real run gave:
 | --- | --- |
 | `owners.ref(jon).map_ok(\|r\| r.to_str())` | `Ok("owner:⟨jon⟩")` |
 | `per_city.group_ref({ city: "Oslo" })` | `Ok("owner_per_city:['Oslo']")` |
-| `owners.group_ref({ city: "Oslo" })` | `Err(Unsupported("`owner` is not a view, so its rows have no group key"))` |
+| `owners.group_ref({ city: "Oslo" })` | `Err(SurrealErr(Unsupported("`owner` is not a view, so its rows have no group key")))` |
 
 `group_ref` takes the group key as a record. The key parts come in the name order of the record, which is the order of `GROUP BY`. A normal table or an edge table has no group key.
 

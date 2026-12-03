@@ -95,7 +95,7 @@ open! = |host, db| Surreal.Session.open!(transport(host), Root({ ns: "roc_mig", 
 ints! : Surreal.Session, Str => Try({ session : Surreal.Session, value : List(I64) }, Str)
 ints! = |session, text| {
 	done = Surreal.Unchecked.query!(session, text).map_err(Str.inspect)?
-	reply : Try({ result : List({ status : Str, result : List(I64) }) }, Surreal.Error)
+	reply : Try({ result : List({ status : Str, result : List(I64) }) }, [SurrealErr(Surreal.Error)])
 	reply = Surreal.Unchecked.decode(done.reply)
 	match reply.map_ok(|r| r.result.last()) {
 		Ok(Ok(last)) if last.status == "OK" => Ok({ session: done.session, value: last.result })
@@ -107,7 +107,7 @@ ints! = |session, text| {
 exec! : Surreal.Session, Str => Try(Surreal.Session, Str)
 exec! = |session, text| {
 	done = Surreal.Unchecked.query!(session, text).map_err(Str.inspect)?
-	reply : Try({ result : List({ status : Str }) }, Surreal.Error)
+	reply : Try({ result : List({ status : Str }) }, [SurrealErr(Surreal.Error)])
 	reply = Surreal.Unchecked.decode(done.reply)
 	match reply {
 		Ok(r) if r.result.all(|s| s.status == "OK") => Ok(done.session)
@@ -199,7 +199,7 @@ all! = |host| {
 	level = open!(host, "level")?
 	lowered = exec!(level, "ALTER DATABASE COMPATIBILITY 3;")?
 	refused = lowered.migrate!([f1.file])
-	$failures = same!($failures, "level: level 3 is refused", refused.map_ok(|_| {}), Err(Migration({ name: "", problem: Level({ found: 3 }) })))?
+	$failures = same!($failures, "level: level 3 is refused", refused.map_ok(|_| {}), Err(SurrealErr(Migration({ name: "", problem: Level({ found: 3 }) }))))?
 	raised = exec!(open!(host, "level")?, "ALTER DATABASE COMPATIBILITY 4;")?
 	at_four = migrate!(raised, [f1.file])?
 	$failures = same!($failures, "level: after the raise to 4, ran 0001_init", at_four.applied.ran, ["0001_init"])?

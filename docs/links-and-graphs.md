@@ -113,7 +113,7 @@ A stored `Link(r)` is the record `{ id : Id(r), fetched : [Fetched(r), NotFetche
 
 Each row is from a real run. Use `link.id` when you compare or capture an id: `v.vet.id == ruth_id` is `vet = vet:⟨ruth⟩`. Use `link.id()` when a call reads better in a chain.
 
-A clause that reads `fetched` gives `Err(Unsupported(why))`:
+A clause that reads `fetched` gives `Err(SurrealErr(Unsupported(why)))`:
 
 ```text
 in `select_value`: `fetched` is the row that the program holds, and the database has no such field; read a field of the row with `link.get().field`, or use `link.id`

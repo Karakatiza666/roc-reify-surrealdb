@@ -104,7 +104,7 @@ expect ids(nearest(seed_charts, 3)) == [{ id: "c1" }, { id: "c2" }, { id: "c4" }
 
 # ------------------------------------------------------------------ blocks
 
-block : Str, List(Str), Surreal.Prepared(out), Try(Str, Surreal.Error) -> Str
+block : Str, List(Str), Surreal.Prepared(out), Try(Str, [SurrealErr(Surreal.Error)]) -> Str
 block = |header, flags, prepared, reference| match (prepared.statement(), reference) {
 	(Ok(st), Ok(literal)) => st.block(header, flags.append("-- roc: ${literal}"))
 	(Err(e), _) | (_, Err(e)) => "-- unsupported ${header}: ${Str.inspect(e)}"

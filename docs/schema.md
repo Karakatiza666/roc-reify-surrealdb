@@ -82,7 +82,7 @@ DEFINE EVENT OVERWRITE patient_vaccines_vet_on_delete ON vet WHEN $event = 'DELE
 
 Each statement has `OVERWRITE`, so you can load the script again on a database that has the tables. `OVERWRITE` does not remove what the new schema leaves out, and on SurrealDB 4.0.1 it fills each view again. To set up and update a database, use [migrations](#migrations).
 
-`done()` never fails. A clause that has no SurrealQL form, or a wrong definition, is kept. `Surreal.schema` gives the first one as `Err(Unsupported(..))` or `Err(BadSchema(..))`. See [Errors](errors.md#build-time-errors).
+`done()` never fails. A clause that has no SurrealQL form, or a wrong definition, is kept. `Surreal.schema` gives the first one as `Err(SurrealErr(Unsupported(..)))` or `Err(SurrealErr(BadSchema(..)))`. See [Errors](errors.md#build-time-errors).
 
 `Surreal.schema` also checks the list as a whole:
 
@@ -426,7 +426,7 @@ import "db/schema.surql" as snapshot : Str
 import "db/migrations/0001_init.surql" as m0001_init : Str
 import "db/migrations/0002_bin_size.surql" as m0002_bin_size : Str
 
-migrations : Try(List(Surreal.Migration), Surreal.Error)
+migrations : Try(List(Surreal.Migration), [SurrealErr(Surreal.Error)])
 migrations = [("0001_init", m0001_init), ("0002_bin_size", m0002_bin_size)].map_try(|(name, text)| Surreal.migration(name, text))
 
 expect Surreal.check(snapshot, schema).is_ok()

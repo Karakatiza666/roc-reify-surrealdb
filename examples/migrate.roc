@@ -44,7 +44,7 @@ folder : Str
 folder = "examples/db"
 
 ## The files, in order. Add each new one here and as an `import`.
-migrations : Try(List(Surreal.Migration), Surreal.Error)
+migrations : Try(List(Surreal.Migration), [SurrealErr(Surreal.Error)])
 migrations = [("0001_init", m0001_init), ("0002_bin_size", m0002_bin_size)].map_try(|(name, text)| Surreal.migration(name, text))
 
 expect Surreal.check(snapshot, schema).is_ok()
@@ -75,11 +75,11 @@ plan! = |name, mode| {
 check! : {} => Try({}, Str)
 check! = |{}| say!(checked(Surreal.check(snapshot, schema))?)
 
-checked : Try({ pending_drops : List(Str) }, Surreal.Error) -> Try(Str, Str)
+checked : Try({ pending_drops : List(Str) }, [SurrealErr(Surreal.Error)]) -> Try(Str, Str)
 checked = |result| match result {
 	Ok(agreed) if agreed.pending_drops.is_empty() => Ok("ok: the snapshot is the schema")
 	Ok(agreed) => Ok("ok: the snapshot is the schema; kept and not in the schema: ${Str.join_with(agreed.pending_drops, ", ")}")
-	Err(Migration({ problem: Unplanned(statements), .. })) => Err("the schema has changes that no file has; run `plan`:\n${Str.join_with(statements, "\n")}")
+	Err(SurrealErr(Migration({ problem: Unplanned(statements), .. }))) => Err("the schema has changes that no file has; run `plan`:\n${Str.join_with(statements, "\n")}")
 	Err(e) => Err(Str.inspect(e))
 }
 

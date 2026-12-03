@@ -45,10 +45,10 @@ binary = |op| |call| match call.args {
 	_ => Err("`${op}` takes two operands")
 }
 
-script : Surreal.Prepared(List(Reading)) -> Try(Str, Ql.Error)
+script : Surreal.Prepared(List(Reading)) -> Try(Str, [SurrealErr(Ql.Error)])
 script = |prepared| prepared.request().map_ok(|r| r.to_script())
 
-inlined : Surreal.Prepared(List(Reading)) -> Try(Str, Ql.Error)
+inlined : Surreal.Prepared(List(Reading)) -> Try(Str, [SurrealErr(Ql.Error)])
 inlined = |prepared| prepared.statement().map_ok(|st| st.inlined)
 
 # `>` on two temperatures is `Temperature.is_gt`, which the extension
@@ -81,13 +81,13 @@ expect script(alarming({ name: "east", alarm: Temperature.from_celsius(40) })) =
 unextended : Temperature -> Surreal.Prepared(List(Reading))
 unextended = |limit| Surreal.from(readings).filter_with([], |r| Temperature.from_celsius(r.temp_c) > limit).ready()
 
-expect script(unextended(Temperature.from_celsius(38.5))) == Err(Unsupported("in `filter_with`: `Temperature.is_gt` has no SurrealQL form"))
+expect script(unextended(Temperature.from_celsius(38.5))) == Err(SurrealErr(Unsupported("in `filter_with`: `Temperature.is_gt` has no SurrealQL form")))
 
 # An operation the extension does not cover is refused by name.
 cold : Temperature -> Surreal.Prepared(List(Reading))
 cold = |limit| Surreal.from(readings).filter_with([temperature_surreal], |r| Temperature.from_celsius(r.temp_c) < limit).ready()
 
-expect script(cold(Temperature.from_celsius(35))) == Err(Unsupported("in `filter_with`: `Temperature.is_lt` has no SurrealQL form"))
+expect script(cold(Temperature.from_celsius(35))) == Err(SurrealErr(Unsupported("in `filter_with`: `Temperature.is_lt` has no SurrealQL form")))
 
 # `Temperature.is_gt` and `Dec.is_gt` share a method name and have two ids,
 # so an extension covers the one and leaves the builtin as it is.

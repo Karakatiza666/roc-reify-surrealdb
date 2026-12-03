@@ -270,7 +270,7 @@ changed = kennel_patch("UPDATE", "q", [{ op: "change", path: "/label", value: Ok
 quay : Surreal.Id(Kennel)
 quay = kennels.id("q")
 
-patch_script : Surreal.Id(Kennel), List(Surreal.Patch(Kennel)) -> Try(Str, Surreal.Error)
+patch_script : Surreal.Id(Kennel), List(Surreal.Patch(Kennel)) -> Try(Str, [SurrealErr(Surreal.Error)])
 patch_script = |id, patches| kennels.patch_at(id, patches).statement().map_ok(|st| st.inlined)
 
 # The ops of the patches are one `PATCH`, in order, on the row of the key.
@@ -325,8 +325,8 @@ expect
 		)
 
 # Refused when it is built: a patch of another row, of a delete, and a text diff.
-expect patch_script(kennels.id("a"), [relabel]) == Err(Unsupported("a patch is of another row than `kennel:⟨a⟩`"))
-expect patch_script(quay, [deleted]) == Err(Unsupported("a patch of a delete: delete the row with `delete_at`"))
-expect patch_script(quay, [changed]) == Err(Unsupported("a `change` op is a text diff, and the ORM reads it and does not write it; replay the field with a `replace`"))
+expect patch_script(kennels.id("a"), [relabel]) == Err(SurrealErr(Unsupported("a patch is of another row than `kennel:⟨a⟩`")))
+expect patch_script(quay, [deleted]) == Err(SurrealErr(Unsupported("a patch of a delete: delete the row with `delete_at`")))
+expect patch_script(quay, [changed]) == Err(SurrealErr(Unsupported("a `change` op is a text diff, and the ORM reads it and does not write it; replay the field with a `replace`")))
 # The key of a time series is not a text key, so its patch is of no `Id`.
-expect vitals.patch_at(Surreal.Unchecked.id("vital", "x"), [patch_of(patch_update)]).statement().map_ok(|st| st.surql) == Err(Unsupported("a patch is of another row than `vital:⟨x⟩`"))
+expect vitals.patch_at(Surreal.Unchecked.id("vital", "x"), [patch_of(patch_update)]).statement().map_ok(|st| st.surql) == Err(SurrealErr(Unsupported("a patch is of another row than `vital:⟨x⟩`")))

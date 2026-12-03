@@ -86,7 +86,7 @@ After `invalidate!`, the session is no one. Each request is refused with `Denied
 
 The calls give the same results on a WebSocket and over HTTP. A WebSocket signs in once and the server keeps the login of the socket. Over HTTP each post carries the token (see [Use HTTP](sessions.md#use-http)).
 
-A refused login is `Err(Server(Denied(message)))` from `Session.open!` (see [Server errors](errors.md#server-errors)). The server does not say why, so every cause is `Denied`:
+A refused login is `Err(SurrealErr(Server(Denied(message))))` from `Session.open!` (see [Server errors](errors.md#server-errors)). The server does not say why, so every cause is `Denied`:
 
 | Cause | The message of `Denied` in a real run |
 | --- | --- |
@@ -126,7 +126,7 @@ DEFINE TABLE OVERWRITE memo SCHEMAFULL PERMISSIONS FOR select WHERE (owner = $au
 | --- | --- |
 | No permission in the schema | The table keeps the default of SurrealDB. The other examples have no permission, so their scripts do not change |
 | Some permission in the schema | The package names every action. An action that no permission names is `NONE`. A record user cannot do it |
-| An action in two permissions | `Err(BadSchema("`memo` has two permissions for `select`"))` |
+| An action in two permissions | `Err(SurrealErr(BadSchema("`memo` has two permissions for `select`")))` |
 | A system user | Not checked. A `Root` session ignores every permission |
 
 A write that the permission refuses is not an error. The statement leaves out the rows that its permission does not keep, and gives the rest. See [What happens for each user](#what-happens-for-each-user).
@@ -158,7 +158,7 @@ DEFINE FIELD OVERWRITE text ON memo TYPE string PERMISSIONS FOR update WHERE !sh
 A field that a select may not read is not in the row. Reading it as a required field fails. A real run of `Surreal.from(users).select(|u| u)` as a record user gives:
 
 ```text
-Err(Decode({ message: "a map has no field `pass`", path: "" }))
+Err(SurrealErr(Decode({ message: "a map has no field `pass`", path: "" })))
 ```
 
 Do one of two things. Select the other fields (`select(|u| { email: u.email })`). Or declare the field optional (`pass ?: Str`). The row then reads with the field left out, and the denied field is `<missing>`. Read an optional field in the path with `.?`, as in `deny_field(|u| u.?pass, [Select])`. A real run of the whole row as Ann gives `{ email: "ann@roc", id: "..", pass: <missing> }`.
