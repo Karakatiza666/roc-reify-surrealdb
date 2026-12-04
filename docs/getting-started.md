@@ -24,21 +24,21 @@ The function stays a Roc function. A test, a seed list and your own code can cal
 
 | Need | Value |
 | --- | --- |
-| Compiler | The `reify` branch of [Karakatiza666/roc](https://github.com/Karakatiza666/roc), at the commit in `.roc-version` (`reify-8d2a5d2c797927e0baba9a40ade474942d612251` from release 0.0.8, the reify nightly `nightly-reify-2026-11-30-8d2a5d2`) |
+| Compiler | The `reify` branch of [Karakatiza666/roc](https://github.com/Karakatiza666/roc), at the commit in `.roc-version` (`reify-f472cc13f009aa3707f0152305f0310f95f9ab88` from release 0.0.9, the reify nightly `nightly-reify-2026-11-30-f472cc1`) |
 | Zig, to build the compiler | 0.17.1 |
 | Database, to run queries | SurrealDB 4.0.1 |
 
 Stock Roc has no `Code` type. The package does not compile with it. The compiler feature is described in [reifying.md](https://github.com/Karakatiza666/roc/blob/reify/docs/langref/reifying.md) of the compiler repository.
 
 Download the prebuilt compiler of the reify nightly
-[`nightly-reify-2026-11-30-8d2a5d2`](https://github.com/Karakatiza666/roc-reify-nightlies/releases/tag/nightly-reify-2026-11-30-8d2a5d2)
+[`nightly-reify-2026-11-30-f472cc1`](https://github.com/Karakatiza666/roc-reify-nightlies/releases/tag/nightly-reify-2026-11-30-f472cc1)
 for your system, unpack it, and point `ROC` at its `roc`. Or build the
 compiler from source and point `ROC` at it:
 
 ```sh
 git clone https://github.com/Karakatiza666/roc.git
 cd roc
-git checkout 8d2a5d2c797927e0baba9a40ade474942d612251
+git checkout f472cc13f009aa3707f0152305f0310f95f9ab88
 zig build roc
 export ROC=$PWD/zig-out/bin/roc
 ```
@@ -55,7 +55,7 @@ Name the package in the header of your app. Only the module `Surreal` is public.
 
 | Where | What to write |
 | --- | --- |
-| Release | `surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.8/<hash>.tar.zst"` |
+| Release | `surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.9/<hash>.tar.zst"` |
 | Checkout | `surreal: "/path/to/roc-reify-surrealdb/src/main.roc"` |
 
 The release notes of each [release](https://github.com/Karakatiza666/roc-reify-surrealdb/releases) show the full URL with its hash. `scripts/bundle.sh 0.0.1` prints it too.

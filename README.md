@@ -44,7 +44,7 @@ with it. See [Requirements](#requirements).
 | Modules | `Surreal` (the whole public API). `src/internal.roc` is a second header that also exposes `Ql`, `Encode`, `Types`, `Translate`, `Schema`, `Diff`, `Rpc` and `HttpRpc`, for the tests |
 | Dependencies | [roc-cbor](https://github.com/Karakatiza666/roc-cbor) 0.6.0, [roc-websocket](https://github.com/Karakatiza666/roc-websocket) 0.0.7 |
 | Examples only | [roc-basic-cli-websocket](https://github.com/Karakatiza666/roc-basic-cli-websocket) 0.0.5 (basic-cli 0.28.1), [roc-basic-webserver-websocket](https://github.com/Karakatiza666/roc-basic-webserver-websocket) 0.0.4 (basic-webserver 0.22.0) |
-| Compiler | the `reify` branch of [Karakatiza666/roc](https://github.com/Karakatiza666/roc), at commit `8d2a5d2c79` (reify nightly `nightly-reify-2026-11-30-8d2a5d2`, based on Roc nightly 2026-11-30), pinned in `.roc-version` |
+| Compiler | the `reify` branch of [Karakatiza666/roc](https://github.com/Karakatiza666/roc), at commit `f472cc13f0` (reify nightly `nightly-reify-2026-11-30-f472cc1`, based on Roc nightly 2026-11-30), pinned in `.roc-version` |
 | Database | SurrealDB 4.0.1. Migrations need a database at compatibility level 4 |
 | Tests | `scripts/all_tests.sh` |
 | License | UPL-1.0 (`LICENSE`) |
@@ -79,7 +79,7 @@ basic-webserver" for the rest of an app):
 app [main!] {
 	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
 	cli_ws: "https://github.com/Karakatiza666/roc-basic-cli-websocket/releases/download/0.0.5/AZpgG3RszEahBa67zc9yCJcAKe4MKw5HucDouNpi727b.tar.zst",
-	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.8/7PMPDrGE14VQcxhfyv4HxvF5u5sspMBsAGGz7voeMnaM.tar.zst",
+	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.9/D5yyYH13Z7wJ28Uy1s7VszjHUs7fpmmrQjpHfjdrnGwg.tar.zst",
 }
 
 import pf.Stdout
@@ -87,32 +87,32 @@ import surreal.Surreal
 ```
 
 The app must be compiled with the compiler of the next section. The release
-URL (`<hash>` in `.../releases/download/0.0.8/<hash>.tar.zst`) is in the notes
+URL (`<hash>` in `.../releases/download/0.0.9/<hash>.tar.zst`) is in the notes
 of each [release](https://github.com/Karakatiza666/roc-reify-surrealdb/releases),
-and `scripts/bundle.sh 0.0.8` prints it.
+and `scripts/bundle.sh 0.0.9` prints it.
 
 ## Requirements
 
 The compiler is the `reify` branch of
 [github.com/Karakatiza666/roc](https://github.com/Karakatiza666/roc), at commit
-`8d2a5d2c79`. It is based on Roc nightly 2026-11-30 (upstream commit
+`f472cc13f0`. It is based on Roc nightly 2026-11-30 (upstream commit
 `67e986d`). A release of this package names its commit in `.roc-version`, in
 the form `reify-<the 40 digits of the commit>`:
 
 ```
-reify-8d2a5d2c797927e0baba9a40ade474942d612251
+reify-f472cc13f009aa3707f0152305f0310f95f9ab88
 ```
 
 The reify nightly
-[`nightly-reify-2026-11-30-8d2a5d2`](https://github.com/Karakatiza666/roc-reify-nightlies/releases/tag/nightly-reify-2026-11-30-8d2a5d2)
+[`nightly-reify-2026-11-30-f472cc1`](https://github.com/Karakatiza666/roc-reify-nightlies/releases/tag/nightly-reify-2026-11-30-f472cc1)
 has a prebuilt `roc` of that commit for Linux (x86_64, arm64), macOS (x86_64,
 Apple silicon) and Windows (x86_64).
 
 ```sh
-curl -LO https://github.com/Karakatiza666/roc-reify-nightlies/releases/download/nightly-reify-2026-11-30-8d2a5d2/roc_nightly-reify-linux_x86_64-2026-11-30-8d2a5d2.tar.gz
-tar -xzf roc_nightly-reify-linux_x86_64-2026-11-30-8d2a5d2.tar.gz
-export ROC=$PWD/roc_nightly-reify-linux_x86_64-2026-11-30-8d2a5d2/roc
-$ROC version                      # nightly-reify-2026-11-30-8d2a5d2
+curl -LO https://github.com/Karakatiza666/roc-reify-nightlies/releases/download/nightly-reify-2026-11-30-f472cc1/roc_nightly-reify-linux_x86_64-2026-11-30-f472cc1.tar.gz
+tar -xzf roc_nightly-reify-linux_x86_64-2026-11-30-f472cc1.tar.gz
+export ROC=$PWD/roc_nightly-reify-linux_x86_64-2026-11-30-f472cc1/roc
+$ROC version                      # nightly-reify-2026-11-30-f472cc1
 ```
 
 To build it from source instead, use [Zig 0.17.1](https://ziglang.org/download/)
@@ -121,9 +121,9 @@ and point `ROC` at the `roc` binary it makes:
 ```sh
 git clone https://github.com/Karakatiza666/roc.git
 cd roc
-git checkout 8d2a5d2c797927e0baba9a40ade474942d612251
+git checkout f472cc13f009aa3707f0152305f0310f95f9ab88
 zig build roc                     # a Debug compiler, zig-out/bin/roc
-./zig-out/bin/roc version         # debug-8d2a5d2c
+./zig-out/bin/roc version         # debug-f472cc13
 export ROC=$PWD/zig-out/bin/roc
 ```
 
@@ -171,7 +171,7 @@ The app names basic-cli and the WebSocket adapter
 app [main!] {
 	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
 	cli_ws: "https://github.com/Karakatiza666/roc-basic-cli-websocket/releases/download/0.0.5/AZpgG3RszEahBa67zc9yCJcAKe4MKw5HucDouNpi727b.tar.zst",
-	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.8/7PMPDrGE14VQcxhfyv4HxvF5u5sspMBsAGGz7voeMnaM.tar.zst",
+	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.9/D5yyYH13Z7wJ28Uy1s7VszjHUs7fpmmrQjpHfjdrnGwg.tar.zst",
 }
 
 import pf.OsStr
@@ -238,7 +238,7 @@ app [Context, program] {
 	http: "https://github.com/roc-lang/http/releases/download/1.0.0/6ZUwqYhCS8PU9Mo6MF7oV82ET2o7KYb57CLKDq4cq4sS.tar.zst",
 	pf: platform "https://github.com/roc-lang/basic-webserver/releases/download/0.22.0/BM2BUXA8mwbcoKPUfRV8cLtsUdnsSBPwjNLPRUJQAQ7Q.tar.zst",
 	bws_ws: "https://github.com/Karakatiza666/roc-basic-webserver-websocket/releases/download/0.0.4/CVdw532jo8EfTqYFZjfGismeWHjfuVPTfj6ofaKGcAmU.tar.zst",
-	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.8/7PMPDrGE14VQcxhfyv4HxvF5u5sspMBsAGGz7voeMnaM.tar.zst",
+	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.9/D5yyYH13Z7wJ28Uy1s7VszjHUs7fpmmrQjpHfjdrnGwg.tar.zst",
 }
 
 import pf.Server
@@ -391,7 +391,7 @@ for each query. It takes about half a minute, so it does not run by default.
 The release bundle has its own scripts:
 
 ```sh
-ROC=/path/to/fork/zig-out/bin/roc scripts/bundle.sh 0.0.8  # dist/<hash>.tar.zst, its file list and its release URL
+ROC=/path/to/fork/zig-out/bin/roc scripts/bundle.sh 0.0.9  # dist/<hash>.tar.zst, its file list and its release URL
 ROC=/path/to/fork/zig-out/bin/roc scripts/test_bundle.sh   # checks the examples against the bundle
 ```
 
@@ -759,10 +759,11 @@ Use the field when the id is compared or captured, as in `o.customer.id == who`.
 
 A row type keeps its `id : Str`, and a write of a new row leaves it out:
 `create_new` and `insert_new` take the row without its `id`, and the
-server makes the key. The compiler does not check that record against
-the row of the table, so write the type of each number in it, as
-`quantity: 2.I64`: a number with no type is a `Dec`. The schema says
-how the key is made, as a default of the key:
+server makes the key. The compiler checks that record against the row
+of the table: a misspelled, missing or extra field, an `id`, or a field
+of the wrong type is a type error, and a number takes its type from the
+row. The row's `id` must be a `Str`. The schema says how the key is
+made, as a default of the key:
 
 ```roc
 Shift : { id : Str, label : Str }
@@ -778,8 +779,8 @@ match session.run!(made).result {
 
 | Roc | Type |
 | --- | --- |
-| `Table.create_new` | `Table(row), new -> Prepared(List(Created(row, new)))` |
-| `Table.insert_new` | `Table(row), List(new) -> Prepared(List(Created(row, new)))` |
+| `Table.create_new` | `Table({ id : Str, ..new }), new -> Prepared(List(Created({ id : Str, ..new }, new)))` |
+| `Table.insert_new` | `Table({ id : Str, ..new }), List(new) -> Prepared(List(Created({ id : Str, ..new }, new)))` |
 | `Surreal.Created(row, new)` | `{ id : Id(row), fields : new }`: the key that the server gave, as an `Id` of the table, and the other fields as stored |
 
 | The key | Schema | Key (verified on 4.0.1) |
@@ -2615,7 +2616,7 @@ A reason that starts with "By design" is a limit of a live query that stays.
 | A query that calls `fn::x` needs the schema to define it | Queries render apart from the schema, so `Surreal.schema` cannot see the calls of a query. SurrealDB reports "The function 'fn::x' does not exist". Give each database function that a query calls to `Surreal.schema` with `Surreal.function` |
 | Parameters of a database function are `$a1`, `$a2`, .. | A reified row has no parameter names. `INFO FOR DB` shows these names |
 | A database function is a top-level constant of a top-level function | The name and the body must be literal data in the description |
-| `create_new` and `insert_new` do not check `new` against the row | The type is `Table(row), new`: a `where` clause on the rest of an open record is about the whole record, so the type cannot name the row without its `id`. A wrong field is not a type error, and a number in `new` is a `Dec` unless you write its type: `quantity: 2.I64`. The result is a `Created`, not the row: the compiler derives no `parser_for` of a record with a type variable extension |
+| `create_new` and `insert_new` give a `Created`, not the row | The compiler derives no `parser_for` of a record with a type variable extension, so the result reads `new` and the key apart. The row's `id` must be a `Str` |
 | A part of a transaction cannot read a key that another part made | Each part is built before the request runs. Write the rows that link to it after the result |
 | `id : TimeKey(Link(..))` is refused | A key has no delete policy. Use an `Id` |
 | A key has two parts, the series and the time | A key of several parts puts them in a record series. Named key parts of SurrealDB 4 are a later feature |
@@ -2662,6 +2663,25 @@ The cost of a new feature is small and local:
   and its `??`, and each query uses functions that the application also calls.
 
 ## Changes
+
+### 0.0.9
+
+Compiler pin `f472cc13f0`, the reify nightly `nightly-reify-2026-11-30-f472cc1`
+(Roc nightly 2026-11-30). An app that uses this package needs this compiler.
+SurrealDB, roc-cbor and roc-websocket are those of 0.0.8.
+
+- `create_new` and `insert_new` take `Table({ id : Str, ..new }), new`: the
+  compiler checks that `new` is the row without its `id`. A misspelled,
+  missing or extra field, an `id`, or a field of the wrong type is now a
+  type error, not an error from a SCHEMAFULL table at run time. A number
+  takes its type from the row, so `quantity: 2.I64` can be `quantity: 2`
+  again. An optional field, and a field with a default of a nominal row,
+  may be left out. A row whose `id` is not a `Str` is now a type error
+  here; its key was never readable (`Wire` "has no text key").
+- The compiler. A `where` method on a row variable that does not take the
+  value first, such as `encoder_for`, stays on the variable
+  (roc-lang/roc#13680), which makes the type above possible.
+- `tests/refusals/create_new_*.roc`: ten records that must not compile.
 
 ### 0.0.8
 

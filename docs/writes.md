@@ -92,7 +92,7 @@ A view is read-only. Every write on a view is refused when you build it: ``Unsup
 
 A row type keeps `id : Str`. When a row is new, leave the `id` out. `create_new` and `insert_new` take the row without its `id`. The server makes the key.
 
-The compiler does not check the new row against the row of the table. Write the type of each number in it, for example `quantity: 2.I64`. A number with no type is a `Dec`.
+The compiler checks the new row against the row of the table. A misspelled, missing or extra field, an `id`, or a field of the wrong type is a type error. A number takes its type from the row, so `quantity: 2` is an `I64` when the row says so. An optional field (`zip ?: Str`) and a field with a default (`tags : List(Str) ?? []`) of a nominal row may be left out. The row's `id` must be a `Str`.
 
 | Call | Takes | Gives |
 | --- | --- | --- |
@@ -398,9 +398,7 @@ The functions of `Rand` are in [Rand and where it is allowed](functions.md#rand-
 | A merged union keeps the keys of its old arm | Change a union with `set_at` or `update` |
 | An update patch that branches around the whole row is refused | Branch inside the field: `{ ..o, f: if c x else o.f }` |
 | `_at` calls take an `Id(row)`, and an `Id` holds a text key | Delete a row with a `TimeKey` through `edit(Delete(row))` |
-| `create_new` and `insert_new` do not check the new row against the row of the table. A wrong field is not a type error, and a number with no type is a `Dec` | Write the type of each number: `quantity: 2.I64` |
-| `create_new` and `insert_new` need a row type with `id : Str`. No test covers a row with a `TimeKey` key | Give the row type a text key, or write the key yourself |
-| The README says a nominal row is refused by `create_new`. The compiler `local-reify-2026-11-03-1708298` accepts it, and no test covers it | Use an alias row with `id : Str` to stay in the tested path |
+| `create_new` and `insert_new` need a row type with `id : Str`. With another key type, such as a `TimeKey`, the call is a type error | Give the row type a text key, or write the key yourself with `create` or `insert` |
 | A part of a transaction cannot read a key that another part made. Each part is built before the request runs | Write the rows that link to the new key after you read its result |
 | A write to a view is `Unsupported` | Write the source table |
 | `insert_or_update` is refused on a relation table | Use `create`, `upsert` or `replace` for the edge |

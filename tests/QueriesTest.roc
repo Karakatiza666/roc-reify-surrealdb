@@ -349,8 +349,8 @@ expect purchased.create(edge1).statement().map_ok(|st| st.inlined) == Ok("RELATE
 # rows of the result are `Created`, with the key that the server gave.
 expect products.create_new({ title: "Pen", price: 1.5 }).statement().map_ok(|st| st.inlined) == Ok("CREATE product CONTENT { price: 1.5dec, title: 'Pen' } RETURN AFTER")
 expect products.insert_new([{ title: "Pen", price: 1.5 }, { title: "O'Mug", price: 4 }]).statement().map_ok(|st| st.inlined) == Ok("BEGIN;\nINSERT INTO product [{ price: 1.5dec, title: 'Pen' }, { price: 4.0dec, title: 'O\\'Mug' }] RETURN AFTER;\nCOMMIT")
-expect purchased.create_new({ from: customers.link("ada"), to: products.link("01K8Z3"), quantity: 2.I64 }).statement().map_ok(|st| st.inlined) == Ok("RELATE customer:⟨ada⟩->purchased->product:⟨01K8Z3⟩ CONTENT { quantity: 2 } RETURN AFTER")
-expect purchased.insert_new([{ from: customers.link("ada"), to: products.link("pen"), quantity: 2.I64 }]).statement().map_ok(|st| st.inlined) == Ok("BEGIN;\nINSERT RELATION INTO purchased [{ in: customer:⟨ada⟩, quantity: 2, out: product:⟨pen⟩ }] RETURN AFTER;\nCOMMIT")
+expect purchased.create_new({ from: customers.link("ada"), to: products.link("01K8Z3"), quantity: 2 }).statement().map_ok(|st| st.inlined) == Ok("RELATE customer:⟨ada⟩->purchased->product:⟨01K8Z3⟩ CONTENT { quantity: 2 } RETURN AFTER")
+expect purchased.insert_new([{ from: customers.link("ada"), to: products.link("pen"), quantity: 2 }]).statement().map_ok(|st| st.inlined) == Ok("BEGIN;\nINSERT RELATION INTO purchased [{ in: customer:⟨ada⟩, quantity: 2, out: product:⟨pen⟩ }] RETURN AFTER;\nCOMMIT")
 expect orders.update(|o| o.total > 100, |o| { ..o, total: o.total * 0.9, payment: Cash }).to_surql() == Ok("UPDATE order SET payment = 'Cash', total = total * 0.9dec WHERE total > 100.0dec")
 expect orders.update(|o| o.total > 100, |o| o).to_surql() == Err(SurrealErr(Unsupported("in the patch of `update`: this update changes no field")))
 expect orders.update(|o| o.total > 100, |o| { ..o, id: "x" }).to_surql() == Err(SurrealErr(Unsupported("in the patch of `update`: an update cannot change `id`, the record key")))
