@@ -1,0 +1,2 @@
+-- reify-surrealdb migration 0002_restock_event target V4 from df0f4eb2b82d95124fe98e226af241c2f4d258c4fcc86ea84705ea335e54fb74
+DEFINE EVENT OVERWRITE order_cancel_restock ON order WHEN $event = 'UPDATE' AND $before.status.kind != 'Cancelled' AND $after.status.kind = 'Cancelled' THEN { FOR $line IN (SELECT product, qty FROM order_line WHERE order = $after.id) { UPDATE inventory SET stock += <int>$line.qty WHERE warehouse = $after.warehouse AND product = $line.product; }; };

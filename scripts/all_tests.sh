@@ -24,6 +24,18 @@ mkdir -p "$ROC_CACHE_DIR"
 for f in examples/*.roc; do
 	"$ROC" check "$f"
 done
+# The compile-test apps (examples/apps/README.md): each must check, pass its
+# expects and build. They are never run. The speed build (LLVM) is left
+# out: it needs about 15 GB or more.
+apps_out="$(cd "$(mktemp -d)" && pwd)"
+for f in examples/apps/*/main.roc; do
+	app="$(basename "$(dirname "$f")")"
+	"$ROC" check "$f"
+	"$ROC" test "$f"
+	"$ROC" build --opt=dev --output="$apps_out/$app-dev" "$f"
+	"$ROC" build --opt=interpreter --output="$apps_out/$app-interpreter" "$f"
+done
+rm -rf "$apps_out"
 # `examples/migrate.roc`: its committed snapshot is its schema.
 "$ROC" test examples/migrate.roc
 # `tests/MigrateServer.roc` runs on a server (check.py); here it must check.
