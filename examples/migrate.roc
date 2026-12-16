@@ -14,8 +14,8 @@
 # line asks for and remove the line, then add the `import` line that `plan`
 # prints and the file to `migrations`. Run each `roc` from the repository root.
 app [main!] {
-	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
-	cli_ws: "https://github.com/Karakatiza666/roc-basic-cli-websocket/releases/download/0.0.5/AZpgG3RszEahBa67zc9yCJcAKe4MKw5HucDouNpi727b.tar.zst",
+	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.29.0/9WyaGWRAjfxQYBS6Q1BkXR3F1mauDvLUzQDaQmLVAWWC.tar.zst",
+	cli_ws: "https://github.com/Karakatiza666/roc-basic-cli-websocket/releases/download/0.0.6/43d75dC7FnDEyYLGwrxPtasPnCm1WPnrjhvZxxQW7ohH.tar.zst",
 	surreal: "../src/main.roc",
 }
 

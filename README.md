@@ -42,9 +42,9 @@ with it. See [Requirements](#requirements).
 | Item | Value |
 | --- | --- |
 | Modules | `Surreal` (the whole public API). `src/internal.roc` is a second header that also exposes `Ql`, `Encode`, `Types`, `Translate`, `Schema`, `Diff`, `Rpc` and `HttpRpc`, for the tests |
-| Dependencies | [roc-cbor](https://github.com/Karakatiza666/roc-cbor) 0.6.0, [roc-websocket](https://github.com/Karakatiza666/roc-websocket) 0.0.7 |
-| Examples only | [roc-basic-cli-websocket](https://github.com/Karakatiza666/roc-basic-cli-websocket) 0.0.5 (basic-cli 0.28.1), [roc-basic-webserver-websocket](https://github.com/Karakatiza666/roc-basic-webserver-websocket) 0.0.4 (basic-webserver 0.22.0) |
-| Compiler | the `reify` branch of [Karakatiza666/roc](https://github.com/Karakatiza666/roc), at commit `f472cc13f0` (reify nightly `nightly-reify-2026-11-30-f472cc1`, based on Roc nightly 2026-11-30), pinned in `.roc-version` |
+| Dependencies | [roc-cbor](https://github.com/Karakatiza666/roc-cbor) 0.6.1, [roc-websocket](https://github.com/Karakatiza666/roc-websocket) 0.0.9 |
+| Examples only | [roc-basic-cli-websocket](https://github.com/Karakatiza666/roc-basic-cli-websocket) 0.0.6 (basic-cli 0.29.0), [roc-basic-webserver-websocket](https://github.com/Karakatiza666/roc-basic-webserver-websocket) 0.0.4 (basic-webserver 0.22.0) |
+| Compiler | the `reify` branch of [Karakatiza666/roc](https://github.com/Karakatiza666/roc), at commit `874f20a2fe` (reify nightly `nightly-reify-2026-12-16-874f20a`, based on Roc nightly 2026-12-16), pinned in `.roc-version` |
 | Database | SurrealDB 4.0.1. Migrations need a database at compatibility level 4 |
 | Tests | `scripts/all_tests.sh` |
 | License | UPL-1.0 (`LICENSE`) |
@@ -77,9 +77,9 @@ basic-webserver" for the rest of an app):
 
 ```roc
 app [main!] {
-	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
-	cli_ws: "https://github.com/Karakatiza666/roc-basic-cli-websocket/releases/download/0.0.5/AZpgG3RszEahBa67zc9yCJcAKe4MKw5HucDouNpi727b.tar.zst",
-	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.9/D5yyYH13Z7wJ28Uy1s7VszjHUs7fpmmrQjpHfjdrnGwg.tar.zst",
+	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.29.0/9WyaGWRAjfxQYBS6Q1BkXR3F1mauDvLUzQDaQmLVAWWC.tar.zst",
+	cli_ws: "https://github.com/Karakatiza666/roc-basic-cli-websocket/releases/download/0.0.6/43d75dC7FnDEyYLGwrxPtasPnCm1WPnrjhvZxxQW7ohH.tar.zst",
+	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.10/FnH6yEXr2fvsN9kZY2irebRcyRE6po73gV2PgxzmeYFG.tar.zst",
 }
 
 import pf.Stdout
@@ -87,32 +87,32 @@ import surreal.Surreal
 ```
 
 The app must be compiled with the compiler of the next section. The release
-URL (`<hash>` in `.../releases/download/0.0.9/<hash>.tar.zst`) is in the notes
+URL (`<hash>` in `.../releases/download/0.0.10/<hash>.tar.zst`) is in the notes
 of each [release](https://github.com/Karakatiza666/roc-reify-surrealdb/releases),
-and `scripts/bundle.sh 0.0.9` prints it.
+and `scripts/bundle.sh 0.0.10` prints it.
 
 ## Requirements
 
 The compiler is the `reify` branch of
 [github.com/Karakatiza666/roc](https://github.com/Karakatiza666/roc), at commit
-`f472cc13f0`. It is based on Roc nightly 2026-11-30 (upstream commit
-`67e986d`). A release of this package names its commit in `.roc-version`, in
+`874f20a2fe`. It is based on Roc nightly 2026-12-16 (upstream commit
+`0107675`). A release of this package names its commit in `.roc-version`, in
 the form `reify-<the 40 digits of the commit>`:
 
 ```
-reify-f472cc13f009aa3707f0152305f0310f95f9ab88
+reify-874f20a2fe91ff6c962750721b20470b7fb04fa9
 ```
 
 The reify nightly
-[`nightly-reify-2026-11-30-f472cc1`](https://github.com/Karakatiza666/roc-reify-nightlies/releases/tag/nightly-reify-2026-11-30-f472cc1)
+[`nightly-reify-2026-12-16-874f20a`](https://github.com/Karakatiza666/roc-reify-nightlies/releases/tag/nightly-reify-2026-12-16-874f20a)
 has a prebuilt `roc` of that commit for Linux (x86_64, arm64), macOS (x86_64,
 Apple silicon) and Windows (x86_64).
 
 ```sh
-curl -LO https://github.com/Karakatiza666/roc-reify-nightlies/releases/download/nightly-reify-2026-11-30-f472cc1/roc_nightly-reify-linux_x86_64-2026-11-30-f472cc1.tar.gz
-tar -xzf roc_nightly-reify-linux_x86_64-2026-11-30-f472cc1.tar.gz
-export ROC=$PWD/roc_nightly-reify-linux_x86_64-2026-11-30-f472cc1/roc
-$ROC version                      # nightly-reify-2026-11-30-f472cc1
+curl -LO https://github.com/Karakatiza666/roc-reify-nightlies/releases/download/nightly-reify-2026-12-16-874f20a/roc_nightly-reify-linux_x86_64-2026-12-16-874f20a.tar.gz
+tar -xzf roc_nightly-reify-linux_x86_64-2026-12-16-874f20a.tar.gz
+export ROC=$PWD/roc_nightly-reify-linux_x86_64-2026-12-16-874f20a/roc
+$ROC version                      # nightly-reify-2026-12-16-874f20a
 ```
 
 To build it from source instead, use [Zig 0.17.1](https://ziglang.org/download/)
@@ -121,9 +121,9 @@ and point `ROC` at the `roc` binary it makes:
 ```sh
 git clone https://github.com/Karakatiza666/roc.git
 cd roc
-git checkout f472cc13f009aa3707f0152305f0310f95f9ab88
+git checkout 874f20a2fe91ff6c962750721b20470b7fb04fa9
 zig build roc                     # a Debug compiler, zig-out/bin/roc
-./zig-out/bin/roc version         # debug-f472cc13
+./zig-out/bin/roc version         # debug-874f20a2
 export ROC=$PWD/zig-out/bin/roc
 ```
 
@@ -169,9 +169,9 @@ The app names basic-cli and the WebSocket adapter
 
 ```roc
 app [main!] {
-	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
-	cli_ws: "https://github.com/Karakatiza666/roc-basic-cli-websocket/releases/download/0.0.5/AZpgG3RszEahBa67zc9yCJcAKe4MKw5HucDouNpi727b.tar.zst",
-	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.9/D5yyYH13Z7wJ28Uy1s7VszjHUs7fpmmrQjpHfjdrnGwg.tar.zst",
+	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.29.0/9WyaGWRAjfxQYBS6Q1BkXR3F1mauDvLUzQDaQmLVAWWC.tar.zst",
+	cli_ws: "https://github.com/Karakatiza666/roc-basic-cli-websocket/releases/download/0.0.6/43d75dC7FnDEyYLGwrxPtasPnCm1WPnrjhvZxxQW7ohH.tar.zst",
+	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.10/FnH6yEXr2fvsN9kZY2irebRcyRE6po73gV2PgxzmeYFG.tar.zst",
 }
 
 import pf.OsStr
@@ -234,11 +234,11 @@ of the URL):
 
 ```roc
 app [Context, program] {
-	cbor: "https://github.com/Karakatiza666/roc-cbor/releases/download/0.6.0/BWQX6N63JpXQjThcHNgnRmiYp93ch2QTckFTxF98KAus.tar.zst",
+	cbor: "https://github.com/Karakatiza666/roc-cbor/releases/download/0.6.1/CQgMCaiRV5p3V7ZfgUWCcS9Txk7ZszeWkGDUhKCrnruK.tar.zst",
 	http: "https://github.com/roc-lang/http/releases/download/1.0.0/6ZUwqYhCS8PU9Mo6MF7oV82ET2o7KYb57CLKDq4cq4sS.tar.zst",
 	pf: platform "https://github.com/roc-lang/basic-webserver/releases/download/0.22.0/BM2BUXA8mwbcoKPUfRV8cLtsUdnsSBPwjNLPRUJQAQ7Q.tar.zst",
 	bws_ws: "https://github.com/Karakatiza666/roc-basic-webserver-websocket/releases/download/0.0.4/CVdw532jo8EfTqYFZjfGismeWHjfuVPTfj6ofaKGcAmU.tar.zst",
-	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.9/D5yyYH13Z7wJ28Uy1s7VszjHUs7fpmmrQjpHfjdrnGwg.tar.zst",
+	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.10/FnH6yEXr2fvsN9kZY2irebRcyRE6po73gV2PgxzmeYFG.tar.zst",
 }
 
 import pf.Server
@@ -313,7 +313,7 @@ kennel b at 2026-03-01T10:00:00Z: pulse 120, temp_c 39.0
 
 | File | What it is |
 | --- | --- |
-| `src/main.roc` | The package header. It exposes `Surreal`, and depends on roc-cbor 0.6.0 for the CBOR of a live session and on roc-websocket 0.0.7 for the types of a WebSocket adapter. |
+| `src/main.roc` | The package header. It exposes `Surreal`, and depends on roc-cbor 0.6.1 for the CBOR of a live session and on roc-websocket 0.0.9 for the types of a WebSocket adapter. |
 | `src/Surreal.roc` | The public API: ids, links, read rows (`Linked`, `Out`, `In`), datetimes, tables, the schema builder, queries and writes, live queries, `Mirror` (the Roc prediction of their notices, and the `-- roc:` literals that `check.py` compares), and `Unchecked` (the escape hatch: `SELECT *`, `FETCH`, record ids by text, decoding, and a raw `query!` with its `result`). The `parser_for` of each SurrealDB value, the reading of the messages of a live session, the `Session` itself with its `Inbox` of the replies and the notices that it read, the `Connection` that it runs on (a WebSocket, or HTTP), the patches of `live_diff` (`Patch`, `DiffView`), and the typed results of plain queries and writes (`Prepared`). Also the package functions for SurrealDB (`Text`, `Hash`, `Array`, `Time`, `Math`, `Rand`, `Vector`), analyzers and the full-text and vector indexes with their searches (`Analyzer`, `FullText`, `VectorIndex`, `Hit`, `Near`), database functions (`DbFn`), time series keys (`TimeKey`), views, the geometry types (`Point`, `Polygon`, ..) and their functions (`Geo`). |
 | `src/Translate.roc` | The translator. A `Code` graph in, a SurrealQL expression out. It knows a call by the id of its definition: the builtins in its own table, the functions of `Surreal` in the extension `Surreal.library`, and an app's in the extensions it passes (see "Extending the translator"). |
 | `src/Schema.roc` | `DEFINE` statements from row types, builder clauses and database functions. It also writes the delete policy of every link. |
@@ -328,9 +328,9 @@ kennel b at 2026-03-01T10:00:00Z: pulse 120, temp_c 39.0
 | `examples/clinic/Clinic.roc` | In a package of its own (`examples/clinic/main.roc`), so that `examples/main.roc` and `tests/RefactoredTest.roc` import the one file. The functions of `main.roc` over the rows of visits and medications, each annotated with an open row (`{ seen : Surreal.Datetime, ..r }`), some of them calling another, and two query fragments (`recent`, `by_id`). |
 | `examples/monitoring.roc` | Sites, the kennels at them, and the vital signs of their animals, a time series keyed by kennel and time. A Roc function is the database function `fn::fever`, which a filter, a projection, a computed field and a view call. A range query and its whole rows, a daily rollup, its view, a changefeed and a retention delete. Filters of result rows: after a projection, after a group (`HAVING`) and after an order and a limit. A site has a location and an area: queries find the sites whose area holds a point and the sites near it. Carers look after kennels through the edge table `cares_for`, and check them through the edge table `checks`. A read row of a kennel reads its site and its carers with no `.get()` and no `incoming`, and a query reads the rows of the readings in a clause: a count per kennel and a semi join. Eleven live queries: the fevered readings, the readings above a parameter, the daily view, the kennels with no carer (with `incoming`, and through the read row), the kennels with a fever, the kennels with the name of their site (through the read row), the kennels at the site named Oslo (through `.get()`), the kennels with no carer and no check (two edge tables), and the two escape hatches. It prints its own script, which `check.py` runs. |
 | `examples/search.roc` | The chart notes of a clinic, searched by their text and by their embeddings: an analyzer, a full-text index and an HNSW vector index of one table, searches with their scores, highlights and offsets, the nearest notes to a probe, the `Vector` functions in a projection and a filter, and a write of the wrong dimension that the index refuses. It prints its own script, which `check.py` runs. |
-| `examples/watch.roc` | An app on basic-cli 0.28.1: a live session on a running server. It starts eight watches, makes writes on the same session, two of them in flight together, and checks each change and each patch that the server sends against the Roc Mirror. Four of them watch the links that the clauses read, in a database of their own. |
-| `examples/client.roc` | An app on basic-cli 0.28.1: plain queries and writes in a session on a running server, on a WebSocket or, with `-- --http`, over HTTP, each read as the Roc type of its result and checked against the result that Roc computes from the same functions. Its rows with a tag union show each form of an arm, and a union with a payload of each kind: a geometry, a link, a datetime, a nominal record and two values, each also written from fields of the row. Its shifts, tasks and handovers have keys that the server makes. Two record users sign up through an access method of its own, and each reads and writes only the memos that the permissions of the table give it; a token is reused and a session is invalidated. Its case notes are searched by their text, with scores and highlights, and by their embeddings. |
-| `examples/migrate.roc` | An app on basic-cli 0.28.1: the migration tool to copy into an app. `plan`, `check`, `squash` and `up`, over `examples/db/` (the snapshot and the files it wrote). |
+| `examples/watch.roc` | An app on basic-cli 0.29.0: a live session on a running server. It starts eight watches, makes writes on the same session, two of them in flight together, and checks each change and each patch that the server sends against the Roc Mirror. Four of them watch the links that the clauses read, in a database of their own. |
+| `examples/client.roc` | An app on basic-cli 0.29.0: plain queries and writes in a session on a running server, on a WebSocket or, with `-- --http`, over HTTP, each read as the Roc type of its result and checked against the result that Roc computes from the same functions. Its rows with a tag union show each form of an arm, and a union with a payload of each kind: a geometry, a link, a datetime, a nominal record and two values, each also written from fields of the row. Its shifts, tasks and handovers have keys that the server makes. Two record users sign up through an access method of its own, and each reads and writes only the memos that the permissions of the table give it; a token is reused and a session is invalidated. Its case notes are searched by their text, with scores and highlights, and by their embeddings. |
+| `examples/migrate.roc` | An app on basic-cli 0.29.0: the migration tool to copy into an app. `plan`, `check`, `squash` and `up`, over `examples/db/` (the snapshot and the files it wrote). |
 | `examples/server.roc` | An app on basic-webserver 0.22.0: a web server whose `GET /readings?min_pulse=N` runs a typed query in a WebSocket session of its own, through roc-basic-webserver-websocket, and answers with its rows. |
 | `tests/BuiltinsTest.roc` | A test, not an example. Tables with seed rows for the builtin mappings and for the package functions (`Text`, `Hash`, `Array`, `Time`, `Math`, `Rand`, `Geo`, `Id.table_name`). It prints its own script, with a Roc result for each of its 46 queries and writes, which `check.py` runs. |
 | `tests/RefactoredTest.roc` | A test, not an example. `examples/main.roc` with the parameters of the reified functions renamed and bindings added, reordered, inlined and extracted. Like `main.roc`, it gives `Owner.tags` and `Medication.stock` `??` defaults in their types, and takes the constraints and the query fragments from `Clinic.roc`. It prints `expected_output.surql` byte for byte, which its last `expect` checks. |
@@ -348,7 +348,7 @@ kennel b at 2026-03-01T10:00:00Z: pulse 120, temp_c 39.0
 | `tests/MuxTest.roc` | Tests of the `Inbox` of a session: the frames of one session with two watches and requests in flight, in the order that SurrealDB sent them. |
 | `tests/DeadlineTest.roc` | Tests of `Session.next_within!` over a scripted adapter (`Transport.websocket_timed`): a notice that the inbox holds comes before any wait, a silence is `TimedOut`, a later notice still comes, and `Transport.websocket` gives an `Unsupported` error. The frames are the ones of `MuxTest.roc`. `roc tests/DeadlineTest.roc` runs the session and prints an `ok` or `FAIL` line for each check. |
 | `tests/MigrateTest.roc` | Tests of migrations: what a plan writes, the sections, the file format, the snapshot, `Surreal.check`, and what the runner does from a history. |
-| `tests/MigrateServer.roc` | An app on basic-cli 0.28.1 that `check.py` runs: migration files on a live server, in empty databases of the namespace `roc_mig`, and two runners at once. |
+| `tests/MigrateServer.roc` | An app on basic-cli 0.29.0 that `check.py` runs: migration files on a live server, in empty databases of the namespace `roc_mig`, and two runners at once. |
 | `tests/RpcTest.roc` | Tests of the RPC requests and the uuid. |
 | `tests/ErrorTest.roc` | Tests of the typed errors of the server: a reply of each kind of error that SurrealDB sent, read as a `ServerError`, the constraints of a schema read back as `Unique`, `Assert`, `Check` and `Referenced`, and the messages of the constraints. |
 | `tests/HttpTest.roc` | Tests of the posts of a session over HTTP, with the authentication of each login, of the replies in their responses, and of replies that SurrealDB sent over HTTP, read through the `Inbox` in another order than they were sent. |
@@ -391,7 +391,7 @@ for each query. It takes about half a minute, so it does not run by default.
 The release bundle has its own scripts:
 
 ```sh
-ROC=/path/to/fork/zig-out/bin/roc scripts/bundle.sh 0.0.9  # dist/<hash>.tar.zst, its file list and its release URL
+ROC=/path/to/fork/zig-out/bin/roc scripts/bundle.sh 0.0.10  # dist/<hash>.tar.zst, its file list and its release URL
 ROC=/path/to/fork/zig-out/bin/roc scripts/test_bundle.sh   # checks the examples against the bundle
 ```
 
@@ -1044,7 +1044,7 @@ The live blocks of `monitoring.roc` (`examples/monitoring.roc:995`) check each p
 #### Decoding
 
 A live session speaks CBOR v2, the WebSocket subprotocol `cbor.2`. The package
-reads it with roc-cbor 0.6.0, through the `parser_for` of each Roc type.
+reads it with roc-cbor 0.6.1, through the `parser_for` of each Roc type.
 Each read uses the options `{ ignore_tags: [6, 10, 180, .., 188], allow: [DecFromText, ..],
 unions: Internal({ tag: "kind", content: "value" }) }` (`Surreal.read_options`), so NONE before `null` is no value, a decimal reads from
 its text, a sized number reads into any Roc number type that holds it, and a tag union reads the form that the ORM writes (`Encode.tagged`):
@@ -1176,7 +1176,7 @@ A different open issue is https://github.com/surrealdb/surrealdb/issues/6983.
 A write made at about the same time as the `LIVE SELECT` can be missing from
 both the first read and the live notices.
 
-`watch.roc` runs on basic-cli 0.28.1 against the database that `check.py`
+`watch.roc` runs on basic-cli 0.29.0 against the database that `check.py`
 leaves. It starts `unattended`, `fevered`, `kennel_sites` and a `live_diff`
 of the readings on one session. For each watch, it writes rows of its own
 on the same session with `send!` and `await!`. Two writes of `fevered` that
@@ -1257,8 +1257,8 @@ session = Surreal.Session.open!(transport, Root({ ns: "roc", db: "roc_surreal", 
 
 | Constructor | Takes | From the platform |
 | --- | --- | --- |
-| `Transport.websocket(connect, ops, url)` | A `Ws.Connect` record of roc-websocket, `{ connect! }`, and a record with `send!` and `receive!` over the same connection type and error row, such as the adapter's `ops`. The session connects to `url` + `/rpc` with the subprotocol `cbor.2`, and refuses a server that chooses another. Its watch waits with no deadline: `next_within!` is an `Unsupported` error | The adapter of the platform: `WsClient.connect` and `WsClient.ops` of roc-basic-cli-websocket 0.0.5 or roc-basic-webserver-websocket 0.0.4 |
-| `Transport.websocket_timed(connect, ops, url)` | As `websocket`, with `ops` also holding `receive_within! : c, U64 => Try((c, [Message(Ws.Message), TimedOut]), Ws.Error(e))`, the `Ws.ReceiveWithin` feature of roc-websocket: the next message, or `TimedOut` when `ms` milliseconds have passed since the call, whatever pings arrive. `Session.next_within!` waits with it | An adapter with `receive_within!`: `WsClient.connect` and `WsClient.ops` of roc-basic-cli-websocket 0.0.5 (or the Cloudflare Workers adapter). roc-basic-webserver-websocket 0.0.4 has none |
+| `Transport.websocket(connect, ops, url)` | A `Ws.Connect` record of roc-websocket, `{ connect! }`, and a record with `send!` and `receive!` over the same connection type and error row, such as the adapter's `ops`. The session connects to `url` + `/rpc` with the subprotocol `cbor.2`, and refuses a server that chooses another. Its watch waits with no deadline: `next_within!` is an `Unsupported` error | The adapter of the platform: `WsClient.connect` and `WsClient.ops` of roc-basic-cli-websocket 0.0.6 or roc-basic-webserver-websocket 0.0.4 |
+| `Transport.websocket_timed(connect, ops, url)` | As `websocket`, with `ops` also holding `receive_within! : c, U64 => Try((c, [Message(Ws.Message), TimedOut]), Ws.Error(e))`, the `Ws.ReceiveWithin` feature of roc-websocket: the next message, or `TimedOut` when `ms` milliseconds have passed since the call, whatever pings arrive. `Session.next_within!` waits with it | An adapter with `receive_within!`: `WsClient.connect` and `WsClient.ops` of roc-basic-cli-websocket 0.0.6 (or the Cloudflare Workers adapter). roc-basic-webserver-websocket 0.0.4 has none |
 | `Transport.http(client, url)` | `HttpClient`: `{ post! }`, an `HttpRpc.Post` (the URI, the headers and the body) in, the status and the body of the response out | basic-cli's or basic-webserver's `Http.send!` |
 
 A transport sends nothing until `Session.open!` connects it. Connected,
@@ -1428,7 +1428,7 @@ A plain query goes over RPC on either transport, also over HTTP: a `POST
 one reader of a reply (`Surreal.query_results`) for a watch and a plain
 query, on either `Transport`.
 
-`client.roc` runs on basic-cli 0.28.1 against the database that `check.py`
+`client.roc` runs on basic-cli 0.29.0 against the database that `check.py`
 leaves. It runs queries of `monitoring.roc` (a filter, whole rows with a
 `TimeKey`, a group, a `LET` over a subquery, an order and a limit, a
 geometry parameter, whole rows with a point and a polygon, a read row with
@@ -2664,9 +2664,33 @@ The cost of a new feature is small and local:
 
 ## Changes
 
+### 0.0.10
+
+Compiler pin `874f20a2fe`, the reify nightly `nightly-reify-2026-12-16-874f20a`
+(Roc nightly 2026-12-16). An app that uses this package needs this compiler.
+
+- The compiler. The reify branch is rebased on Roc nightly 2026-12-16, with
+  the fixes of the reify nightlies since 0.0.9, such as a crash on a
+  polymorphic constant like `xs = table({})`. A local name that shadows a top-level name is now a warning, and `roc check`
+  then exits with code 2: the package, its tests and its examples have no
+  such names.
+- roc-cbor 0.6.1 (was 0.6.0) and roc-websocket 0.0.9 (was 0.0.7), which have
+  no such warnings either. An app that names roc-cbor in its header must name
+  0.6.1. No API change in this package.
+- The examples: basic-cli 0.29.0 (was 0.28.1, which has such a warning in
+  `Path.roc`) with roc-basic-cli-websocket 0.0.6 (was 0.0.5).
+  roc-basic-webserver-websocket stays 0.0.4.
+- `examples/apps/`: two large apps, `freight/` (basic-webserver) and
+  `tracker/` (basic-cli), that `scripts/all_tests.sh` checks, tests and
+  builds as tests of the compiler. They are not for learning.
+- [Keys that the server makes](docs/writes.md#keys-that-the-server-makes):
+  a field that the server computes must still be in the new row of
+  `create_new`, and the new row of a nominal row with defaults is left to
+  the compiler (`_`).
+
 ### 0.0.9
 
-Compiler pin `f472cc13f0`, the reify nightly `nightly-reify-2026-11-30-f472cc1`
+Compiler pin `f472cc13f0`, the reify nightly `nightly-reify-2026-12-16-874f20a`
 (Roc nightly 2026-11-30). An app that uses this package needs this compiler.
 SurrealDB, roc-cbor and roc-websocket are those of 0.0.8.
 

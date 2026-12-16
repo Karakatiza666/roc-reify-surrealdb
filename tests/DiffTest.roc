@@ -1,5 +1,5 @@
 app [] {
-	cbor: "https://github.com/Karakatiza666/roc-cbor/releases/download/0.6.0/BWQX6N63JpXQjThcHNgnRmiYp93ch2QTckFTxF98KAus.tar.zst",
+	cbor: "https://github.com/Karakatiza666/roc-cbor/releases/download/0.6.1/CQgMCaiRV5p3V7ZfgUWCcS9Txk7ZszeWkGDUhKCrnruK.tar.zst",
 	internal: "../src/internal.roc",
 }
 
@@ -24,9 +24,9 @@ base = "naive cafe x the end"
 
 ## The text after the patch, or the error.
 patched : Str, Str -> Try(Str, [BadPatch(Str), Mismatch(U64)])
-patched = |patch, text| {
+patched = |patch, before| {
 	parsed = Diff.TextPatch.parse(patch)?
-	parsed.apply(text).map_err(|Mismatch(at)| Mismatch(at))
+	parsed.apply(before).map_err(|Mismatch(pos)| Mismatch(pos))
 }
 
 # ------------------------------------------------------------ text patches
@@ -103,7 +103,7 @@ ops_on = |start, raw| {
 		|value, op| Diff.apply(value, op).map_err(
 			|e| match e {
 				BadPath(p) => BadPath(p)
-				Mismatch(at) => Mismatch(at)
+				Mismatch(pos) => Mismatch(pos)
 			},
 		),
 	)

@@ -94,6 +94,8 @@ A row type keeps `id : Str`. When a row is new, leave the `id` out. `create_new`
 
 The compiler checks the new row against the row of the table. A misspelled, missing or extra field, an `id`, or a field of the wrong type is a type error. A number takes its type from the row, so `quantity: 2` is an `I64` when the row says so. An optional field (`zip ?: Str`) and a field with a default (`tags : List(Str) ?? []`) of a nominal row may be left out. The row's `id` must be a `Str`.
 
+A field that the server computes (`computed`, `created_now`) is a field of the row, so the new row gives it too. The `VALUE` clause replaces it on the server, so any value of its type will do, such as the current time for `created_now`. The new row of a nominal row with a default cannot be written as a type alias, because a default (`??`) is allowed only in the nominal type itself. Leave it to the compiler: `new_customer : _ -> Surreal.Prepared(List({ id : Surreal.Id(Customer), fields : _ }))`.
+
 | Call | Takes | Gives |
 | --- | --- | --- |
 | `table.create_new(new)` | The row without `id` | `Prepared(List(Created(row, new)))` |
@@ -399,6 +401,7 @@ The functions of `Rand` are in [Rand and where it is allowed](functions.md#rand-
 | An update patch that branches around the whole row is refused | Branch inside the field: `{ ..o, f: if c x else o.f }` |
 | `_at` calls take an `Id(row)`, and an `Id` holds a text key | Delete a row with a `TimeKey` through `edit(Delete(row))` |
 | `create_new` and `insert_new` need a row type with `id : Str`. With another key type, such as a `TimeKey`, the call is a type error | Give the row type a text key, or write the key yourself with `create` or `insert` |
+| `create_new` and `insert_new` need every field of the row but `id`, also a field that the server computes | Give any value of its type: the server's `VALUE` replaces it |
 | A part of a transaction cannot read a key that another part made. Each part is built before the request runs | Write the rows that link to the new key after you read its result |
 | A write to a view is `Unsupported` | Write the source table |
 | `insert_or_update` is refused on a relation table | Use `create`, `upsert` or `replace` for the edge |

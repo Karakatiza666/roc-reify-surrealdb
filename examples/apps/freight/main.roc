@@ -6,7 +6,7 @@
 # its own SurrealDB session; FREIGHT_HTTP=1 picks HTTP over the WebSocket.
 app [Context, program] {
 	bws_ws: "https://github.com/Karakatiza666/roc-basic-webserver-websocket/releases/download/0.0.4/CVdw532jo8EfTqYFZjfGismeWHjfuVPTfj6ofaKGcAmU.tar.zst",
-	cbor: "https://github.com/Karakatiza666/roc-cbor/releases/download/0.6.0/BWQX6N63JpXQjThcHNgnRmiYp93ch2QTckFTxF98KAus.tar.zst",
+	cbor: "https://github.com/Karakatiza666/roc-cbor/releases/download/0.6.1/CQgMCaiRV5p3V7ZfgUWCcS9Txk7ZszeWkGDUhKCrnruK.tar.zst",
 	http: "https://github.com/roc-lang/http/releases/download/1.0.0/6ZUwqYhCS8PU9Mo6MF7oV82ET2o7KYb57CLKDq4cq4sS.tar.zst",
 	pf: platform "https://github.com/roc-lang/basic-webserver/releases/download/0.22.0/BM2BUXA8mwbcoKPUfRV8cLtsUdnsSBPwjNLPRUJQAQ7Q.tar.zst",
 	surreal: "../../../src/main.roc",
@@ -51,7 +51,7 @@ open! : Context, Surreal.Login => Try(Surreal.Session, [SurrealErr(Surreal.Error
 open! = |ctx, login| Surreal.Session.open!(transport(ctx), login).map_ok(|s| s.knowing(Model.defs))
 
 migrations : Try(List(Surreal.Migration), [SurrealErr(Surreal.Error)])
-migrations = [("0001_init", m0001_init), ("0002_restock_event", m0002_restock_event)].map_try(|(name, text)| Surreal.migration(name, text))
+migrations = [("0001_init", m0001_init), ("0002_restock_event", m0002_restock_event)].map_try(|(name, surql)| Surreal.migration(name, surql))
 
 expect Surreal.check(snapshot, Model.defs).is_ok()
 expect migrations.is_ok()
@@ -231,7 +231,7 @@ signup! = |ctx, b| {
 		Ok(zip) => { line: b.line, city: b.city, zip, at: Surreal.point(b.lon, b.lat) }
 		Err(_) => { line: b.line, city: b.city, at: Surreal.point(b.lon, b.lat) }
 	}
-	made = keyed.session.run!(Writes.new_customer({ account: Model.accounts.link(key), name: b.name, phone: b.phone, address, tags: b.tags })).result?
+	made = keyed.session.run!(Writes.new_customer({ account: Model.accounts.link(key), name: b.name, phone: b.phone, address, tags: b.tags, joined: now!() })).result?
 	match made {
 		[c, ..] => Ok(text(201, "customer ${c.id.key()}\ntoken ${token}"))
 		[] => Err(NotFound)
@@ -262,10 +262,12 @@ place! = |ctx, b| {
 		warehouse: Model.warehouses.link(nearest.id),
 		status: Placed,
 		deliver_to: here,
+		created: now!(),
 		promised,
 		subtotal: Writes.subtotal(lines),
 		weight_g: Writes.weight(lines),
 		km: nearest.km,
+		fee: 0,
 		note: b.?note ?? "",
 	}
 	made = routed.session.run!(Writes.new_order(order))

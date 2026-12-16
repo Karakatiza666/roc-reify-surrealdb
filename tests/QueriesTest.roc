@@ -1,5 +1,5 @@
 app [] {
-	cbor: "https://github.com/Karakatiza666/roc-cbor/releases/download/0.6.0/BWQX6N63JpXQjThcHNgnRmiYp93ch2QTckFTxF98KAus.tar.zst",
+	cbor: "https://github.com/Karakatiza666/roc-cbor/releases/download/0.6.1/CQgMCaiRV5p3V7ZfgUWCcS9Txk7ZszeWkGDUhKCrnruK.tar.zst",
 	internal: "../src/internal.roc",
 }
 
@@ -319,7 +319,7 @@ live_text = |built| match built {
 
 # Values captured from the function around the clause.
 orders_over : Dec, Surreal.Id(Product) -> Surreal.Prepared(List(Order))
-orders_over = |min, pen| Surreal.from(orders).filter(|o| o.total >= min and o.items.any(|i| i.product.id() == pen)).ready()
+orders_over = |min, wanted| Surreal.from(orders).filter(|o| o.total >= min and o.items.any(|i| i.product.id() == wanted)).ready()
 
 expect orders_over(5, Surreal.Unchecked.id("product", "pen")).statement().map_ok(|st| st.inlined) == Ok("SELECT customer, record::id(id) AS id, items, payment, total FROM order WHERE (total >= 5.0dec) AND (product:⟨pen⟩ IN items[*].product)")
 expect orders_over(5, Surreal.Unchecked.id("product", "pen")).request().map_ok(|r| r.to_script()) == Ok("LET $_1 = 5.0dec;\nLET $_2 = product:⟨pen⟩;\nSELECT customer, record::id(id) AS id, items, payment, total FROM order WHERE (total >= $_1) AND ($_2 IN items[*].product);")

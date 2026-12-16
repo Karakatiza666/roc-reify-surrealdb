@@ -4180,9 +4180,9 @@ days_in_month = |year, month|
 ## The day number of a date, counting from 1970-01-01.
 days_from_civil : I128, I128, I128 -> I128
 days_from_civil = |year, month, day| {
-	shifted = if (month <= 2) year - 1 else year
-	era = shifted.div_floor_by(400)
-	year_of_era = shifted - era * 400
+	march_year = if (month <= 2) year - 1 else year
+	era = march_year.div_floor_by(400)
+	year_of_era = march_year - era * 400
 	day_of_year = (153 * (if (month > 2) month - 3 else month + 9) + 2) // 5 + day - 1
 	era * 146097 + year_of_era * 365 + year_of_era // 4 - year_of_era // 100 + day_of_year - 719468
 }

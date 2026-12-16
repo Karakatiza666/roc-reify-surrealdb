@@ -24,21 +24,21 @@ The function stays a Roc function. A test, a seed list and your own code can cal
 
 | Need | Value |
 | --- | --- |
-| Compiler | The `reify` branch of [Karakatiza666/roc](https://github.com/Karakatiza666/roc), at the commit in `.roc-version` (`reify-f472cc13f009aa3707f0152305f0310f95f9ab88` from release 0.0.9, the reify nightly `nightly-reify-2026-11-30-f472cc1`) |
+| Compiler | The `reify` branch of [Karakatiza666/roc](https://github.com/Karakatiza666/roc), at the commit in `.roc-version` (`reify-874f20a2fe91ff6c962750721b20470b7fb04fa9` from release 0.0.10, the reify nightly `nightly-reify-2026-12-16-874f20a`) |
 | Zig, to build the compiler | 0.17.1 |
 | Database, to run queries | SurrealDB 4.0.1 |
 
 Stock Roc has no `Code` type. The package does not compile with it. The compiler feature is described in [reifying.md](https://github.com/Karakatiza666/roc/blob/reify/docs/langref/reifying.md) of the compiler repository.
 
 Download the prebuilt compiler of the reify nightly
-[`nightly-reify-2026-11-30-f472cc1`](https://github.com/Karakatiza666/roc-reify-nightlies/releases/tag/nightly-reify-2026-11-30-f472cc1)
+[`nightly-reify-2026-12-16-874f20a`](https://github.com/Karakatiza666/roc-reify-nightlies/releases/tag/nightly-reify-2026-12-16-874f20a)
 for your system, unpack it, and point `ROC` at its `roc`. Or build the
 compiler from source and point `ROC` at it:
 
 ```sh
 git clone https://github.com/Karakatiza666/roc.git
 cd roc
-git checkout f472cc13f009aa3707f0152305f0310f95f9ab88
+git checkout 874f20a2fe91ff6c962750721b20470b7fb04fa9
 zig build roc
 export ROC=$PWD/zig-out/bin/roc
 ```
@@ -55,7 +55,7 @@ Name the package in the header of your app. Only the module `Surreal` is public.
 
 | Where | What to write |
 | --- | --- |
-| Release | `surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.9/<hash>.tar.zst"` |
+| Release | `surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.10/<hash>.tar.zst"` |
 | Checkout | `surreal: "/path/to/roc-reify-surrealdb/src/main.roc"` |
 
 The release notes of each [release](https://github.com/Karakatiza666/roc-reify-surrealdb/releases) show the full URL with its hash. `scripts/bundle.sh 0.0.1` prints it too.
@@ -74,7 +74,7 @@ To run a query, the app needs a platform and the WebSocket adapter of that platf
 
 | Platform | Adapter package | Transport constructor |
 | --- | --- | --- |
-| basic-cli 0.28.1 | roc-basic-cli-websocket 0.0.5 | `Surreal.Transport.websocket_timed` |
+| basic-cli 0.29.0 | roc-basic-cli-websocket 0.0.6 | `Surreal.Transport.websocket_timed` |
 | basic-webserver 0.22.0 | roc-basic-webserver-websocket 0.0.4 | `Surreal.Transport.websocket` |
 
 The full headers are in `examples/client.roc` (basic-cli) and `examples/server.roc` (basic-webserver). [Sessions](sessions.md#choose-a-transport) explains the transports.

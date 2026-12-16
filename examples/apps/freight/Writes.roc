@@ -9,19 +9,23 @@ Writes :: {}.{
 
 	Take : { product : Surreal.Id(Product), qty : I32 }
 
-	NewOrder : { customer : Surreal.Link(Customer), warehouse : Surreal.Link(Model.Warehouse), status : Status, deliver_to : Surreal.Point, promised : Surreal.Datetime, subtotal : Dec, weight_g : U32, km : F64, note : Str }
-
-	NewCustomer : { account : Surreal.Link(Model.Account), name : Str, phone : Str, address : Model.Address, tags : List(Str) }
+	## `create_new` takes every field of the row but `id`. The server computes
+	## `created` and `fee` (`VALUE`), so it replaces what the app sends.
+	NewOrder : { customer : Surreal.Link(Customer), warehouse : Surreal.Link(Model.Warehouse), status : Status, deliver_to : Surreal.Point, created : Surreal.Datetime, promised : Surreal.Datetime, subtotal : Dec, weight_g : U32, km : F64, fee : Dec, note ?: Str }
 
 	ProductEdit : { name ?: Str, add_tag ?: Str, price_text ?: Str, discontinue : Bool, restore : Bool }
 
 	StockIn : { warehouse : Str, product : Str, stock : I32, reorder_at : I32, bin ?: Str }
 
-	## The order without its key and its computed fields; the server makes them.
+	## The order without its key; the server makes the key.
 	new_order : NewOrder -> Surreal.Prepared(List(Surreal.Created(Order, NewOrder)))
 	new_order = |o| Model.orders.create_new(o)
 
-	new_customer : NewCustomer -> Surreal.Prepared(List(Surreal.Created(Customer, NewCustomer)))
+	## The new row of a nominal row is its backing record without `id`. A type
+	## alias cannot hold the defaults (`??`) of that record, so the annotation
+	## leaves it to the compiler. `joined` is `VALUE time::now()`: the server
+	## replaces it. `tier` has a default and `referred_by` is optional.
+	new_customer : _ -> Surreal.Prepared(List({ id : Surreal.Id(Customer), fields : _ }))
 	new_customer = |c| Model.customers.create_new(c)
 
 	subtotal : List(LineIn) -> Dec

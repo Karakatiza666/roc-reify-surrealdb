@@ -1,5 +1,5 @@
 app [] {
-	cbor: "https://github.com/Karakatiza666/roc-cbor/releases/download/0.6.0/BWQX6N63JpXQjThcHNgnRmiYp93ch2QTckFTxF98KAus.tar.zst",
+	cbor: "https://github.com/Karakatiza666/roc-cbor/releases/download/0.6.1/CQgMCaiRV5p3V7ZfgUWCcS9Txk7ZszeWkGDUhKCrnruK.tar.zst",
 	internal: "../src/internal.roc",
 }
 
@@ -298,7 +298,7 @@ unsettable = Surreal.table("h")
 expect {
 	source = Surreal.Def.source(shapes.define())
 	mine = match Schema.sites(source) {
-		Ok(sites) => sites.map(|s| (Schema.site_path(s.hops), Schema.shape(s)))
+		Ok(found) => found.map(|s| (Schema.site_path(s.hops), Schema.shape(s)))
 		Err(_) => []
 	}
 	theirs = Types.link_sites(source.row_ty).map(|s| (s.path, s.shape))
