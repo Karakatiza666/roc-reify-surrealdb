@@ -44,7 +44,7 @@ with it. See [Requirements](#requirements).
 | Modules | `Surreal` (the whole public API). `src/internal.roc` is a second header that also exposes `Ql`, `Encode`, `Types`, `Translate`, `Schema`, `Diff`, `Rpc` and `HttpRpc`, for the tests |
 | Dependencies | [roc-cbor](https://github.com/Karakatiza666/roc-cbor) 0.6.1, [roc-websocket](https://github.com/Karakatiza666/roc-websocket) 0.0.9 |
 | Examples only | [roc-basic-cli-websocket](https://github.com/Karakatiza666/roc-basic-cli-websocket) 0.0.6 (basic-cli 0.29.0), [roc-basic-webserver-websocket](https://github.com/Karakatiza666/roc-basic-webserver-websocket) 0.0.4 (basic-webserver 0.22.0) |
-| Compiler | the `reify` branch of [Karakatiza666/roc](https://github.com/Karakatiza666/roc), at commit `874f20a2fe` (reify nightly `nightly-reify-2026-12-16-874f20a`, based on Roc nightly 2026-12-16), pinned in `.roc-version` |
+| Compiler | the `reify` branch of [Karakatiza666/roc](https://github.com/Karakatiza666/roc), at commit `5d267c7d20` (reify nightly `nightly-reify-2026-12-17-5d267c7`, based on Roc nightly 2026-12-17), pinned in `.roc-version` |
 | Database | SurrealDB 4.0.1. Migrations need a database at compatibility level 4 |
 | Tests | `scripts/all_tests.sh` |
 | License | UPL-1.0 (`LICENSE`) |
@@ -79,7 +79,7 @@ basic-webserver" for the rest of an app):
 app [main!] {
 	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.29.0/9WyaGWRAjfxQYBS6Q1BkXR3F1mauDvLUzQDaQmLVAWWC.tar.zst",
 	cli_ws: "https://github.com/Karakatiza666/roc-basic-cli-websocket/releases/download/0.0.6/43d75dC7FnDEyYLGwrxPtasPnCm1WPnrjhvZxxQW7ohH.tar.zst",
-	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.10/FnH6yEXr2fvsN9kZY2irebRcyRE6po73gV2PgxzmeYFG.tar.zst",
+	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.11/9KmpTJoUQJVdwhK8Eob8KqXz5BwbDMfqwj2aGt1NRnyY.tar.zst",
 }
 
 import pf.Stdout
@@ -87,32 +87,32 @@ import surreal.Surreal
 ```
 
 The app must be compiled with the compiler of the next section. The release
-URL (`<hash>` in `.../releases/download/0.0.10/<hash>.tar.zst`) is in the notes
+URL (`<hash>` in `.../releases/download/0.0.11/<hash>.tar.zst`) is in the notes
 of each [release](https://github.com/Karakatiza666/roc-reify-surrealdb/releases),
-and `scripts/bundle.sh 0.0.10` prints it.
+and `scripts/bundle.sh 0.0.11` prints it.
 
 ## Requirements
 
 The compiler is the `reify` branch of
 [github.com/Karakatiza666/roc](https://github.com/Karakatiza666/roc), at commit
-`874f20a2fe`. It is based on Roc nightly 2026-12-16 (upstream commit
-`0107675`). A release of this package names its commit in `.roc-version`, in
+`5d267c7d20`. It is based on Roc nightly 2026-12-17 (upstream commit
+`47f9cd2`). A release of this package names its commit in `.roc-version`, in
 the form `reify-<the 40 digits of the commit>`:
 
 ```
-reify-874f20a2fe91ff6c962750721b20470b7fb04fa9
+reify-5d267c7d20d92f6c6f362533d67356511fbbd14a
 ```
 
 The reify nightly
-[`nightly-reify-2026-12-16-874f20a`](https://github.com/Karakatiza666/roc-reify-nightlies/releases/tag/nightly-reify-2026-12-16-874f20a)
+[`nightly-reify-2026-12-17-5d267c7`](https://github.com/Karakatiza666/roc-reify-nightlies/releases/tag/nightly-reify-2026-12-17-5d267c7)
 has a prebuilt `roc` of that commit for Linux (x86_64, arm64), macOS (x86_64,
 Apple silicon) and Windows (x86_64).
 
 ```sh
-curl -LO https://github.com/Karakatiza666/roc-reify-nightlies/releases/download/nightly-reify-2026-12-16-874f20a/roc_nightly-reify-linux_x86_64-2026-12-16-874f20a.tar.gz
-tar -xzf roc_nightly-reify-linux_x86_64-2026-12-16-874f20a.tar.gz
-export ROC=$PWD/roc_nightly-reify-linux_x86_64-2026-12-16-874f20a/roc
-$ROC version                      # nightly-reify-2026-12-16-874f20a
+curl -LO https://github.com/Karakatiza666/roc-reify-nightlies/releases/download/nightly-reify-2026-12-17-5d267c7/roc_nightly-reify-linux_x86_64-2026-12-17-5d267c7.tar.gz
+tar -xzf roc_nightly-reify-linux_x86_64-2026-12-17-5d267c7.tar.gz
+export ROC=$PWD/roc_nightly-reify-linux_x86_64-2026-12-17-5d267c7/roc
+$ROC version                      # nightly-reify-2026-12-17-5d267c7
 ```
 
 To build it from source instead, use [Zig 0.17.1](https://ziglang.org/download/)
@@ -121,9 +121,9 @@ and point `ROC` at the `roc` binary it makes:
 ```sh
 git clone https://github.com/Karakatiza666/roc.git
 cd roc
-git checkout 874f20a2fe91ff6c962750721b20470b7fb04fa9
+git checkout 5d267c7d20d92f6c6f362533d67356511fbbd14a
 zig build roc                     # a Debug compiler, zig-out/bin/roc
-./zig-out/bin/roc version         # debug-874f20a2
+./zig-out/bin/roc version         # debug-5d267c7d
 export ROC=$PWD/zig-out/bin/roc
 ```
 
@@ -171,7 +171,7 @@ The app names basic-cli and the WebSocket adapter
 app [main!] {
 	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.29.0/9WyaGWRAjfxQYBS6Q1BkXR3F1mauDvLUzQDaQmLVAWWC.tar.zst",
 	cli_ws: "https://github.com/Karakatiza666/roc-basic-cli-websocket/releases/download/0.0.6/43d75dC7FnDEyYLGwrxPtasPnCm1WPnrjhvZxxQW7ohH.tar.zst",
-	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.10/FnH6yEXr2fvsN9kZY2irebRcyRE6po73gV2PgxzmeYFG.tar.zst",
+	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.11/9KmpTJoUQJVdwhK8Eob8KqXz5BwbDMfqwj2aGt1NRnyY.tar.zst",
 }
 
 import pf.OsStr
@@ -238,7 +238,7 @@ app [Context, program] {
 	http: "https://github.com/roc-lang/http/releases/download/1.0.0/6ZUwqYhCS8PU9Mo6MF7oV82ET2o7KYb57CLKDq4cq4sS.tar.zst",
 	pf: platform "https://github.com/roc-lang/basic-webserver/releases/download/0.22.0/BM2BUXA8mwbcoKPUfRV8cLtsUdnsSBPwjNLPRUJQAQ7Q.tar.zst",
 	bws_ws: "https://github.com/Karakatiza666/roc-basic-webserver-websocket/releases/download/0.0.4/CVdw532jo8EfTqYFZjfGismeWHjfuVPTfj6ofaKGcAmU.tar.zst",
-	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.10/FnH6yEXr2fvsN9kZY2irebRcyRE6po73gV2PgxzmeYFG.tar.zst",
+	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.11/9KmpTJoUQJVdwhK8Eob8KqXz5BwbDMfqwj2aGt1NRnyY.tar.zst",
 }
 
 import pf.Server
@@ -336,6 +336,8 @@ kennel b at 2026-03-01T10:00:00Z: pulse 120, temp_c 39.0
 | `tests/RefactoredTest.roc` | A test, not an example. `examples/main.roc` with the parameters of the reified functions renamed and bindings added, reordered, inlined and extracted. Like `main.roc`, it gives `Owner.tags` and `Medication.stock` `??` defaults in their types, and takes the constraints and the query fragments from `Clinic.roc`. It prints `expected_output.surql` byte for byte, which its last `expect` checks. |
 | `tests/expected_output.surql` | What `roc examples/main.roc` prints. `scripts/all_tests.sh` diffs the two, and `tests/RefactoredTest.roc` must print it too. |
 | `tests/TypesTest.roc` | Tests of `Types` and the table constructors on a small domain. |
+| `tests/CreateNewTest.roc` | Tests of `create_new` and `insert_new` on aliases and on a nominal row. `tests/refusals/` holds the programs that must not compile, each with the line and the text of its error (`tests/refusals/run.sh`). |
+| `tests/WrapTest.roc` | Tests of wrappers around `create_new` and `insert_new`, with and without an annotation. |
 | `tests/TranslateTest.roc` | Tests of the translator, one per kind of clause. |
 | `tests/Temperature.roc` | An opaque `Temperature`, as a package of its own would declare it. It knows nothing of SurrealDB. |
 | `tests/ExtensionTest.roc` | Tests of an extension of the translator for `Temperature`: its functions in a clause, a captured temperature, and the refusals without the extension. |
@@ -391,7 +393,7 @@ for each query. It takes about half a minute, so it does not run by default.
 The release bundle has its own scripts:
 
 ```sh
-ROC=/path/to/fork/zig-out/bin/roc scripts/bundle.sh 0.0.10  # dist/<hash>.tar.zst, its file list and its release URL
+ROC=/path/to/fork/zig-out/bin/roc scripts/bundle.sh 0.0.11  # dist/<hash>.tar.zst, its file list and its release URL
 ROC=/path/to/fork/zig-out/bin/roc scripts/test_bundle.sh   # checks the examples against the bundle
 ```
 
@@ -428,6 +430,8 @@ roc test examples/search.roc           # the expects of search.roc
 roc test tests/RefactoredTest.roc      # the same as main.roc, and the script is expected_output.surql
 roc test tests/TypesTest.roc
 roc test tests/TranslateTest.roc
+roc test tests/CreateNewTest.roc
+roc test tests/WrapTest.roc
 roc test tests/ExtensionTest.roc
 roc test tests/SchemaTest.roc
 roc test tests/QueriesTest.roc
@@ -779,8 +783,8 @@ match session.run!(made).result {
 
 | Roc | Type |
 | --- | --- |
-| `Table.create_new` | `Table({ id : Str, ..new }), new -> Prepared(List(Created({ id : Str, ..new }, new)))` |
-| `Table.insert_new` | `Table({ id : Str, ..new }), List(new) -> Prepared(List(Created({ id : Str, ..new }, new)))` |
+| `Table.create_new` | `Table({ id : Str, ..new }), { ..new } -> Prepared(List(Created({ id : Str, ..new }, { ..new })))` |
+| `Table.insert_new` | `Table({ id : Str, ..new }), List({ ..new }) -> Prepared(List(Created({ id : Str, ..new }, { ..new })))` |
 | `Surreal.Created(row, new)` | `{ id : Id(row), fields : new }`: the key that the server gave, as an `Id` of the table, and the other fields as stored |
 
 | The key | Schema | Key (verified on 4.0.1) |
@@ -793,14 +797,16 @@ match session.run!(made).result {
 
 | Rule | Detail |
 | --- | --- |
-| Why the row minus `id` | The type does not tie the two: `Table(row), new`. A `where` clause on the rest of an open record is about the whole record that ends in it (langref, "Methods on Open Records"), so the type cannot ask for the encoder of the row without its `id`. A field that the row does not have, or one of another type, is not a type error, and a number takes no type from the row: write `quantity: 2.I64`, or it is a `Dec`. `Created` holds an `Id(row)`, so the key reads (`Table.at`), updates and deletes (`*_at`) the row and links to it (`Table.link`) with no other step. A `Def.ids(..)` option would keep the generator out of the type of the write, but the write would still need a row without `id`, so the default of the key is the one place that says how the key is made, as for any other field |
+| Why the row minus `id` | The type ties the two: `Table({ id : Str, ..new }), { ..new }`. A `where` clause on `new` is about each record that ends in `..new` (roc-lang/roc#13951, Roc nightly 2026-12-17), and a bare `new` gets no requirement, so the parameter is `{ ..new }` and not `new`. The compiler then asks for the encoder of the row without its `id`. A field that the row does not have, or one of another type, is a type error, and a number takes its type from the row. `Created` holds an `Id(row)`, so the key reads (`Table.at`), updates and deletes (`*_at`) the row and links to it (`Table.link`) with no other step. A `Def.ids(..)` option would keep the generator out of the type of the write, but the write would still need a row without `id`, so the default of the key is the one place that says how the key is made, as for any other field |
 | Why `Created` and not the row | The compiler derives no `parser_for` of `{ id : Str, ..new }` with `new` a type variable, and Roc cannot add a field to a record, so the library cannot make a `Shift` from a key and a `{ label : Str }`. The result reads the key off the record id (tag 8) and the rest as `new` (`Surreal.read_created`): a record id of another table is a `Wire` error |
+| A nominal row | It must declare both codecs, `encoder_for : _` and `parser_for : _`. A nominal row with no codecs, or with only `encoder_for`, is a type error at the call (`missing method`; `tests/refusals/create_new_nominal_no_codecs.roc`, `create_new_nominal_encoder_only.roc`) |
+| A wrapper | A wrapper with no annotation works. An annotated wrapper writes `{ ..new }` for the parameter and inside `Created`, and a `where` clause for `encoder_for` and `Cbor.Readable`. An app cannot write that clause: the package exposes only `Surreal`, so `Encode.Format` is not in scope. Leave the annotation of a generic wrapper out, or annotate it for one row type (`tests/WrapTest.roc`). A wrapper of `insert_new` for a nominal row needs the fields that have a default in each list item |
 | A ULID, a UUID and a random key are text | So `Id(row)` holds them, and every read and write by key works as for a key that the app gives. SurrealDB's `t:uuid()` makes a key of the type `uuid`, which a text key never equals, so a UUID key is `<string>rand::uuid()` (verified: a `TYPE string` key refuses the `uuid` value) |
 | Links and edges | A `Link` holds the `Id`, so a link to a row with a key from the server is `shifts.link(made.id.key())`, a `Linked` reads through it, `outgoing` and `incoming` read its edges, and a delete by its key cascades to the rows that link to it (`client.roc`, `server_keys!`) |
 | An edge | `RELATE a->t->b CONTENT ..` with no key, `INSERT RELATION INTO t [{ in, out, .. }]` with none. A default of `id` on an edge table works the same (verified) |
 | The order of an insert | The rows of the result are in the order of the rows written (verified) |
 | In one transaction | `create_new(..).begin().then(insert_new(..))` works, but a part cannot read the key that an earlier part made: each part is built before the request runs. Link to a key from the server after its write's result |
-| Not for | A nominal row (`Medication := { .. }`) or a `TimeKey` key: the type does not refuse them, and no test covers them. Keys that are numbers: `Id(row)` holds a text key, so an integer key does not read back |
+| Not for | A `TimeKey` key: the type does not refuse it, and no test covers it. Keys that are numbers: `Id(row)` holds a text key, so an integer key does not read back |
 
 ### Clauses after `select`
 
@@ -2663,6 +2669,32 @@ The cost of a new feature is small and local:
   and its `??`, and each query uses functions that the application also calls.
 
 ## Changes
+
+### 0.0.11
+
+Compiler pin `5d267c7d20`, the reify nightly `nightly-reify-2026-12-17-5d267c7`
+(Roc nightly 2026-12-17). An app that uses this package needs this compiler.
+0.0.10 does not compile on it.
+
+- The compiler. The reify branch is rebased on Roc nightly 2026-12-17. A
+  requirement in a `where` clause on `new` is now about each record that ends
+  in `..new`, and a bare `new` gets no requirement (roc-lang/roc#13951).
+- `create_new` and `insert_new` take `{ ..new }` and not `new`:
+  `Table({ id : Str, ..new }), { ..new } -> Prepared(List(Created({ id : Str, ..new }, { ..new })))`,
+  and the same with `List({ ..new })` for `insert_new`. A call is the same.
+  An annotated wrapper writes `{ ..new }` for the parameter and inside
+  `Created`. A wrapper with no annotation works. An app cannot annotate a
+  generic wrapper: the `where` clause names `Encode.Format`, and the package
+  exposes only `Surreal`. Leave that annotation out.
+- A row that is a nominal type must declare both `encoder_for : _` and
+  `parser_for : _`. With none, or with only `encoder_for`, the call is a
+  type error.
+- `tests/WrapTest.roc`: wrappers of `create_new` and `insert_new`, with and
+  without an annotation. `tests/refusals/`: two more programs that must not
+  compile, a nominal row with no codecs and one with only `encoder_for`.
+- Docs: the signatures, the rule of the nominal row and the wrappers
+  (`docs/writes.md`). The text of the old rule, that `new` is not tied to the
+  row and that a number needs its type, is removed.
 
 ### 0.0.10
 

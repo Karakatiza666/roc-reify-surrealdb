@@ -94,12 +94,29 @@ A row type keeps `id : Str`. When a row is new, leave the `id` out. `create_new`
 
 The compiler checks the new row against the row of the table. A misspelled, missing or extra field, an `id`, or a field of the wrong type is a type error. A number takes its type from the row, so `quantity: 2` is an `I64` when the row says so. An optional field (`zip ?: Str`) and a field with a default (`tags : List(Str) ?? []`) of a nominal row may be left out. The row's `id` must be a `Str`.
 
+A row that is a nominal type must declare both codecs: `encoder_for : _` and `parser_for : _`. With none, or with only `encoder_for`, the call is a type error (`missing method`).
+
 A field that the server computes (`computed`, `created_now`) is a field of the row, so the new row gives it too. The `VALUE` clause replaces it on the server, so any value of its type will do, such as the current time for `created_now`. The new row of a nominal row with a default cannot be written as a type alias, because a default (`??`) is allowed only in the nominal type itself. Leave it to the compiler: `new_customer : _ -> Surreal.Prepared(List({ id : Surreal.Id(Customer), fields : _ }))`.
 
 | Call | Takes | Gives |
 | --- | --- | --- |
-| `table.create_new(new)` | The row without `id` | `Prepared(List(Created(row, new)))` |
-| `table.insert_new(list)` | A list of such rows | The same, in the order that you wrote the rows |
+| `table.create_new(new)` | The row without `id`, as `{ ..new }` | `Prepared(List(Created(row, new)))` |
+| `table.insert_new(list)` | A list of such rows, as `List({ ..new })` | The same, in the order that you wrote the rows |
+
+A wrapper around these calls works with no annotation:
+
+```roc
+add_row = |table, new| table.create_new(new)
+```
+
+An annotation of a wrapper writes `{ ..new }` for the parameter and inside `Created`, with a `where` clause for the encoder and the decoder of `new`. An app cannot write that clause, because the package exposes only `Surreal`: `Encode.Format` is not in scope. Leave the annotation of a generic wrapper out. A wrapper for one row type can have an annotation:
+
+```roc
+add_product : Surreal.Table(Product), { title : Str, price : Dec } -> Surreal.Prepared(List(Surreal.Created(Product, { title : Str, price : Dec })))
+add_product = |table, new| table.create_new(new)
+```
+
+A wrapper of `insert_new` for a nominal row needs the fields that have a default in each item of the list. A direct call does not.
 
 A `Created(row, new)` is the record `{ id : Id(row), fields : new }`. The `id` is the key that the server made, as an `Id` of the table. The `fields` are the other fields as stored. Use `created.id` for `table.at`, `update_at`, `delete_at` and `table.link`. Real output:
 
@@ -400,6 +417,7 @@ The functions of `Rand` are in [Rand and where it is allowed](functions.md#rand-
 | A merged union keeps the keys of its old arm | Change a union with `set_at` or `update` |
 | An update patch that branches around the whole row is refused | Branch inside the field: `{ ..o, f: if c x else o.f }` |
 | `_at` calls take an `Id(row)`, and an `Id` holds a text key | Delete a row with a `TimeKey` through `edit(Delete(row))` |
+| An app cannot annotate a generic wrapper of `create_new` or `insert_new`: the `where` clause names `Encode.Format`, which the package does not expose | Leave the annotation out, or annotate the wrapper for one row type |
 | `create_new` and `insert_new` need a row type with `id : Str`. With another key type, such as a `TimeKey`, the call is a type error | Give the row type a text key, or write the key yourself with `create` or `insert` |
 | `create_new` and `insert_new` need every field of the row but `id`, also a field that the server computes | Give any value of its type: the server's `VALUE` replaces it |
 | A part of a transaction cannot read a key that another part made. Each part is built before the request runs | Write the rows that link to the new key after you read its result |
