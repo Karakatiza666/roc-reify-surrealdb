@@ -121,12 +121,12 @@ Surreal :: {}.{
 	## an alias of a record or a nominal over one, also a row that links to
 	## its own table (`Linked(Owner)` with `referred_by ?: Link(Owner)`), or a
 	## read row. It finds its table by its row, the type argument, as a `Link`.
-	Linked(row) := { ..row }.{
+	Linked(row) := row.{
 		parser_for : _
 	}
 
 	## A `Linked` that holds its row: a Roc value of a read view.
-	linked : { ..row } -> Linked(row)
+	linked : row -> Linked(row)
 	linked = |row| Linked.(row)
 
 	## The edges that leave the row, in a field of a read view that has the

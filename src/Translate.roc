@@ -1088,8 +1088,8 @@ Translate :: {}.{
 		ListOf(item) => Translate.bindable(item, encoded)
 		TagUnion(variants) => variants.map_try(|v| v.payloads.map_try(|t| Translate.bindable(t, encoded))).map_ok(|_| {})
 		Fn(_, _) => Err("a captured function has no SurrealQL value; call it in the clause")
-		Opaque(_, _, _) if encoded => Ok({})
-		Opaque(name, _, _) => Err("a captured `${name}` has no SurrealQL value; name the format of its values with `Code.Binds`")
+		Abstract(_, _, _) if encoded => Ok({})
+		Abstract(name, _, _) => Err("a captured `${name}` has no SurrealQL value; name the format of its values with `Code.Binds`")
 		_ => Ok({})
 	}
 
@@ -1926,18 +1926,50 @@ Translate :: {}.{
 	self_linked : Ql.Error
 	self_linked = Unsupported("a whole read row that holds a `Linked` of itself has no finite fetch plan: each `Linked` of it fetches the row again, with no last hop; select its fields, or make the link a `Linked` of the stored row (`Linked(Owner)` for a stored `Owner`), whose own links are `Link`")
 
-	## Whether a type is a `Linked` that the description gives as
-	## `Recursive`: a read row that holds a `Linked` of itself, at this
-	## place or in a list here.
+	## Whether a type is a `Linked` on a cycle, at this place or in a list
+	## here: a read row that holds a `Linked` of itself, so a whole fetch
+	## of it has no last hop. A `Recursive` refers to the innermost
+	## enclosing `Named` of its name (`Types.resolve`). The type is on a
+	## cycle when it is a `Recursive` that refers to a `Linked`, or a
+	## `Linked` with a `Recursive` below it that refers to that `Linked`
+	## or to a `Named` outside it. Below it means through the row that a
+	## whole fetch reads: a `Link` or an `Id` stops the walk.
 	refers_back : Code.Ty -> Bool
 	refers_back = |ty| match ty {
 		Recursive(name) => Types.nominal(name) == Linked
+		Named(name, _, backing) if Types.nominal(name) == Linked => Translate.back_below(backing, [ty])
 		ListOf(item) => Translate.refers_back(item)
 		_ => Bool.False
 	}
 
+	## Whether `ty`, below the `Linked` that is the first node of `env`,
+	## has a `Recursive` that refers to that `Linked` or to a `Named`
+	## outside it. `env` holds the `Named` nodes from that `Linked` down.
+	back_below : Code.Ty, List(Code.Ty) -> Bool
+	back_below = |ty, env| match ty {
+		Recursive(_) => {
+			r = Types.resolve(ty, env)
+			# The node it refers to is the `Linked`, or outside it (none).
+			r.env.is_empty()
+		}
+		Named(name, _, backing) =>
+			if Types.user_named(name) or Types.nominal(name) == Linked or Types.nominal(name) == Out or Types.nominal(name) == In {
+				Translate.back_below(backing, env.append(ty))
+			} else {
+				Bool.False
+			}
+		Record(fields) => fields.any(|f| Translate.back_below(f.ty, env))
+		ListOf(item) => Translate.back_below(item, env)
+		Tuple(parts) => parts.any(|p| Translate.back_below(p, env))
+		TagUnion(variants) => variants.any(|v| v.payloads.any(|p| Translate.back_below(p, env)))
+		_ => Bool.False
+	}
+
 	## Whether a type holds a `Linked`, or an `Out` or `In` field, other than
-	## through a `Link`.
+	## through a `Link`. A `Recursive` refers to a `Named` of its name
+	## (`Types.resolve`): to a `Linked`, it holds one; to a nominal of the
+	## app, the walk is inside that nominal already, and the answer is the
+	## one of the rest of it.
 	holds_linked : Code.Ty -> Bool
 	holds_linked = |ty| match ty {
 		Named(name, _, backing) =>
@@ -3980,3 +4012,14 @@ Translate :: {}.{
 		}
 	}
 }
+
+# A `Linked` on a cycle, in each form that a description gives it. From the
+# row: the `Recursive` below the `Linked` refers to the row outside it. From
+# a `Linked` of the row: it refers to that `Linked`. A `Link` stops the walk.
+loop_row : Code.Ty -> Code.Ty
+loop_row = |sponsor| Named("PatronLoop", [], Record([{ name: "name", presence: Required, ty: Str }, { name: "sponsor", presence: Optional, ty: sponsor }]))
+
+expect Translate.refers_back(Named("Surreal.Linked", [Recursive("PatronLoop")], Recursive("PatronLoop")))
+expect Translate.refers_back(Named("Surreal.Linked", [loop_row(Recursive("Surreal.Linked"))], loop_row(Recursive("Surreal.Linked"))))
+expect Translate.refers_back(Recursive("Surreal.Linked"))
+expect !Translate.refers_back(Named("Surreal.Linked", [loop_row(Named("Surreal.Link", [Recursive("PatronLoop")], Str))], loop_row(Named("Surreal.Link", [Recursive("PatronLoop")], Str))))

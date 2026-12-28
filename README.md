@@ -44,7 +44,7 @@ with it. See [Requirements](#requirements).
 | Modules | `Surreal` (the whole public API). `src/internal.roc` is a second header that also exposes `Ql`, `Encode`, `Types`, `Translate`, `Schema`, `Diff`, `Rpc` and `HttpRpc`, for the tests |
 | Dependencies | [roc-cbor](https://github.com/Karakatiza666/roc-cbor) 0.6.1, [roc-websocket](https://github.com/Karakatiza666/roc-websocket) 0.0.9 |
 | Examples only | [roc-basic-cli-websocket](https://github.com/Karakatiza666/roc-basic-cli-websocket) 0.0.6 (basic-cli 0.29.0), [roc-basic-webserver-websocket](https://github.com/Karakatiza666/roc-basic-webserver-websocket) 0.0.4 (basic-webserver 0.22.0) |
-| Compiler | the `reify` branch of [Karakatiza666/roc](https://github.com/Karakatiza666/roc), at commit `5d267c7d20` (reify nightly `nightly-reify-2026-12-17-5d267c7`, based on Roc nightly 2026-12-17), pinned in `.roc-version` |
+| Compiler | the `reify` branch of [Karakatiza666/roc](https://github.com/Karakatiza666/roc), at commit `e7d804cac3` (reify nightly `nightly-reify-2026-12-26-e7d804c`, based on Roc nightly 2026-12-26), pinned in `.roc-version` |
 | Database | SurrealDB 4.0.1. Migrations need a database at compatibility level 4 |
 | Tests | `scripts/all_tests.sh` |
 | License | UPL-1.0 (`LICENSE`) |
@@ -79,7 +79,7 @@ basic-webserver" for the rest of an app):
 app [main!] {
 	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.29.0/9WyaGWRAjfxQYBS6Q1BkXR3F1mauDvLUzQDaQmLVAWWC.tar.zst",
 	cli_ws: "https://github.com/Karakatiza666/roc-basic-cli-websocket/releases/download/0.0.6/43d75dC7FnDEyYLGwrxPtasPnCm1WPnrjhvZxxQW7ohH.tar.zst",
-	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.11/9KmpTJoUQJVdwhK8Eob8KqXz5BwbDMfqwj2aGt1NRnyY.tar.zst",
+	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.12/E2Ts4U7K2pgian8kTKsKF2qYV6jEFLHw68u5q3r3yrvb.tar.zst",
 }
 
 import pf.Stdout
@@ -87,32 +87,32 @@ import surreal.Surreal
 ```
 
 The app must be compiled with the compiler of the next section. The release
-URL (`<hash>` in `.../releases/download/0.0.11/<hash>.tar.zst`) is in the notes
+URL (`<hash>` in `.../releases/download/0.0.12/<hash>.tar.zst`) is in the notes
 of each [release](https://github.com/Karakatiza666/roc-reify-surrealdb/releases),
-and `scripts/bundle.sh 0.0.11` prints it.
+and `scripts/bundle.sh 0.0.12` prints it.
 
 ## Requirements
 
 The compiler is the `reify` branch of
 [github.com/Karakatiza666/roc](https://github.com/Karakatiza666/roc), at commit
-`5d267c7d20`. It is based on Roc nightly 2026-12-17 (upstream commit
-`47f9cd2`). A release of this package names its commit in `.roc-version`, in
+`e7d804cac3`. It is based on Roc nightly 2026-12-26 (upstream commit
+`fe36e5c`). A release of this package names its commit in `.roc-version`, in
 the form `reify-<the 40 digits of the commit>`:
 
 ```
-reify-5d267c7d20d92f6c6f362533d67356511fbbd14a
+reify-e7d804cac3ccb76031f77bcfb6184bf0bd90b6e7
 ```
 
 The reify nightly
-[`nightly-reify-2026-12-17-5d267c7`](https://github.com/Karakatiza666/roc-reify-nightlies/releases/tag/nightly-reify-2026-12-17-5d267c7)
+[`nightly-reify-2026-12-26-e7d804c`](https://github.com/Karakatiza666/roc-reify-nightlies/releases/tag/nightly-reify-2026-12-26-e7d804c)
 has a prebuilt `roc` of that commit for Linux (x86_64, arm64), macOS (x86_64,
 Apple silicon) and Windows (x86_64).
 
 ```sh
-curl -LO https://github.com/Karakatiza666/roc-reify-nightlies/releases/download/nightly-reify-2026-12-17-5d267c7/roc_nightly-reify-linux_x86_64-2026-12-17-5d267c7.tar.gz
-tar -xzf roc_nightly-reify-linux_x86_64-2026-12-17-5d267c7.tar.gz
-export ROC=$PWD/roc_nightly-reify-linux_x86_64-2026-12-17-5d267c7/roc
-$ROC version                      # nightly-reify-2026-12-17-5d267c7
+curl -LO https://github.com/Karakatiza666/roc-reify-nightlies/releases/download/nightly-reify-2026-12-26-e7d804c/roc_nightly-reify-linux_x86_64-2026-12-26-e7d804c.tar.gz
+tar -xzf roc_nightly-reify-linux_x86_64-2026-12-26-e7d804c.tar.gz
+export ROC=$PWD/roc_nightly-reify-linux_x86_64-2026-12-26-e7d804c/roc
+$ROC version                      # nightly-reify-2026-12-26-e7d804c
 ```
 
 To build it from source instead, use [Zig 0.17.1](https://ziglang.org/download/)
@@ -121,9 +121,9 @@ and point `ROC` at the `roc` binary it makes:
 ```sh
 git clone https://github.com/Karakatiza666/roc.git
 cd roc
-git checkout 5d267c7d20d92f6c6f362533d67356511fbbd14a
+git checkout e7d804cac3ccb76031f77bcfb6184bf0bd90b6e7
 zig build roc                     # a Debug compiler, zig-out/bin/roc
-./zig-out/bin/roc version         # debug-5d267c7d
+./zig-out/bin/roc version         # debug-e7d804ca
 export ROC=$PWD/zig-out/bin/roc
 ```
 
@@ -171,7 +171,7 @@ The app names basic-cli and the WebSocket adapter
 app [main!] {
 	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.29.0/9WyaGWRAjfxQYBS6Q1BkXR3F1mauDvLUzQDaQmLVAWWC.tar.zst",
 	cli_ws: "https://github.com/Karakatiza666/roc-basic-cli-websocket/releases/download/0.0.6/43d75dC7FnDEyYLGwrxPtasPnCm1WPnrjhvZxxQW7ohH.tar.zst",
-	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.11/9KmpTJoUQJVdwhK8Eob8KqXz5BwbDMfqwj2aGt1NRnyY.tar.zst",
+	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.12/E2Ts4U7K2pgian8kTKsKF2qYV6jEFLHw68u5q3r3yrvb.tar.zst",
 }
 
 import pf.OsStr
@@ -238,7 +238,7 @@ app [Context, program] {
 	http: "https://github.com/roc-lang/http/releases/download/1.0.0/6ZUwqYhCS8PU9Mo6MF7oV82ET2o7KYb57CLKDq4cq4sS.tar.zst",
 	pf: platform "https://github.com/roc-lang/basic-webserver/releases/download/0.22.0/BM2BUXA8mwbcoKPUfRV8cLtsUdnsSBPwjNLPRUJQAQ7Q.tar.zst",
 	bws_ws: "https://github.com/Karakatiza666/roc-basic-webserver-websocket/releases/download/0.0.4/CVdw532jo8EfTqYFZjfGismeWHjfuVPTfj6ofaKGcAmU.tar.zst",
-	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.11/9KmpTJoUQJVdwhK8Eob8KqXz5BwbDMfqwj2aGt1NRnyY.tar.zst",
+	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.12/E2Ts4U7K2pgian8kTKsKF2qYV6jEFLHw68u5q3r3yrvb.tar.zst",
 }
 
 import pf.Server
@@ -393,7 +393,7 @@ for each query. It takes about half a minute, so it does not run by default.
 The release bundle has its own scripts:
 
 ```sh
-ROC=/path/to/fork/zig-out/bin/roc scripts/bundle.sh 0.0.11  # dist/<hash>.tar.zst, its file list and its release URL
+ROC=/path/to/fork/zig-out/bin/roc scripts/bundle.sh 0.0.12  # dist/<hash>.tar.zst, its file list and its release URL
 ROC=/path/to/fork/zig-out/bin/roc scripts/test_bundle.sh   # checks the examples against the bundle
 ```
 
@@ -756,7 +756,7 @@ Use the field when the id is compared or captured, as in `o.customer.id == who`.
 | Writes | `Linked`, `Out` and `In` have no `encoder_for`, so a write of a read row is a type error. A table definition with one is a `BadSchema` |
 | `Link` and `.get()` | The main form: a visible hop that works for every row. A `Linked` works for every row too: an alias row, a nominal row, and a row that links to its own table (`Linked(Owner)`, whose own `referred_by` is a `Link`) |
 | A nominal row in a `Linked` | The reifier gives `Linked(Owner)` with its type argument, `Owner`. So a live query finds its table by that row, as for a `Link` (`Types.site_in`), and two tables whose rows have the same fields, a nominal and an alias, are told apart. A `Linked` of a read row, `Linked(OwnerRead)`, finds the table whose `define_read` lists that read row |
-| A read row that holds a `Linked` of itself | `OwnerRead := { .., referred_by ?: Linked(OwnerRead) }`. The reifier gives the inner `Linked` as `Recursive("Surreal.Linked")`. The check is coinductive (`Types.agree`, `src/Types.roc:181`): it keeps the pairs of a `Linked` and a stored type on the way, and a pair that it meets again agrees. So the read row agrees with its stored row when its fields agree. A field read goes any number of hops: `o.?referred_by` then `.?referred_by` is `referred_by.referred_by`. The whole row is refused, and a live query watches the first hop (see Design limits) |
+| A read row that holds a `Linked` of itself | `OwnerRead := { .., referred_by ?: Linked(OwnerRead) }`. The reifier cuts the cycle with a `Recursive(name)`, which refers to the innermost enclosing `Named` of that name. Which node that is depends on where the walk entered the cycle: from `OwnerRead` it is the row, from a `Linked(OwnerRead)` it is that `Linked`. So the package resolves each `Recursive` against the enclosing `Named` nodes of its walk (`Types.resolve`) and never matches one shape. The check is coinductive (`Types.agree`): it resolves each side in its own environment, keeps the pairs of a `Linked` and a stored type on the way, and a pair that it meets again agrees. So the read row agrees with its stored row when its fields agree. A field read goes any number of hops: `o.?referred_by` then `.?referred_by` is `referred_by.referred_by`. The whole row is refused, and a live query watches the first hop (see Design limits) |
 | Live queries | A clause over the table row of a read row adds the edge table of each `Out` and `In` field of the row type to the watch, as `outgoing` and `incoming` do, and the table of each `Linked` and `Link`, as a link of a stored row does (`Surreal.reached_watches`) |
 
 ### Keys that the server makes
@@ -2669,6 +2669,32 @@ The cost of a new feature is small and local:
   and its `??`, and each query uses functions that the application also calls.
 
 ## Changes
+
+### 0.0.12
+
+Compiler pin `e7d804cac3`, the reify nightly `nightly-reify-2026-12-26-e7d804c`
+(Roc nightly 2026-12-26). An app that uses this package needs this compiler.
+0.0.11 does not compile on it.
+
+- The compiler. The reify branch is rebased on Roc nightly 2026-12-26. It
+  takes upstream's rule that a nominal type is not a record row
+  (roc-lang/roc#14116), and adds the rule of the RFC roc-lang/roc#14884: a
+  field read goes through a chain of `:=` nominals to a record. The builtin
+  tag `Code.Ty` `Opaque` is renamed `Abstract`, with the same payload.
+- `Linked(row) := row` and `linked : row -> Linked(row)`, in place of
+  `{ ..row }`. `issue.reporter.name` reads through the `Linked` to the row, a
+  record alias or a nominal. A call of `Surreal.linked` is the same. A
+  function that is generic over `Linked(r)` cannot read fields of it: unwrap
+  it with `Linked.(r)`.
+- A read row that holds a `Linked` of itself: the description cuts the cycle
+  with a `Recursive(name)`, which refers to the innermost enclosing `Named` of
+  that name, so its form depends on where the walk entered the cycle. The
+  package now resolves each `Recursive` against the enclosing `Named` nodes
+  of its walk (`Types.resolve`): the check of a read row against its stored
+  row, and the refusal of a whole read row that holds a `Linked` of itself.
+- `create_new` and `insert_new` keep `{ ..new }`, also for a nominal row.
+- `scripts/all_tests.sh` looks for SurrealDB at `SURREAL_URL` (default
+  `http://127.0.0.1:8000`).
 
 ### 0.0.11
 

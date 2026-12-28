@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The local checks. Usage: ROC=/path/to/roc scripts/all_tests.sh
-# When SurrealDB answers on 127.0.0.1:8000 (root/root), also runs
+# When SurrealDB answers at SURREAL_URL (default 127.0.0.1:8000, root/root), also runs
 # tests/check.py, which runs the scripts that the examples and
 # tests/BuiltinsTest.roc print against it.
 # Start one with:
@@ -69,9 +69,13 @@ ROC="$ROC" tests/refusals/run.sh
 if [ "${BUILD_BUDGET:-0}" = 1 ]; then
 	ROC="$ROC" scripts/build_budget.sh
 fi
-# The scripts and apps against a live SurrealDB.
-if (: >/dev/tcp/127.0.0.1/8000) 2>/dev/null; then
-	SURREAL_URL="${SURREAL_URL:-http://127.0.0.1:8000}" python3 -I tests/check.py "$ROC"
+# The scripts and apps against a live SurrealDB, at SURREAL_URL
+# (default http://127.0.0.1:8000; give another port when 8000 is taken).
+SURREAL_URL="${SURREAL_URL:-http://127.0.0.1:8000}"
+surreal_hostport="${SURREAL_URL#*://}"
+surreal_hostport="${surreal_hostport%%/*}"
+if (: >"/dev/tcp/${surreal_hostport%:*}/${surreal_hostport##*:}") 2>/dev/null; then
+	SURREAL_URL="$SURREAL_URL" python3 -I tests/check.py "$ROC"
 else
-	echo "SurrealDB not on 127.0.0.1:8000: tests/check.py skipped"
+	echo "SurrealDB not on $surreal_hostport: tests/check.py skipped"
 fi

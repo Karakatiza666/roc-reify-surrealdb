@@ -127,21 +127,23 @@ Types :: {}.{
 	## with its row.
 	##
 	## A read row may hold a `Linked` of itself (`OwnerRead := { ..,
-	## referred_by ?: Linked(OwnerRead) }`). The description gives the
-	## inner one as `Recursive("Surreal.Linked")`, so the comparison is
-	## coinductive: `seen` holds the pairs of a `Linked` and a stored type
-	## that are on the way here, and a pair that is on the way agrees.
+	## referred_by ?: Linked(OwnerRead) }`), so the walk can meet a
+	## `Recursive`. Each side resolves its own in its own environment
+	## (`Types.resolve`), and the comparison is coinductive: `seen` holds
+	## the pairs of a `Linked` and a stored type that are on the way here,
+	## and a pair that is on the way agrees.
 	check_read : Str, Code.Ty, Types.Registry -> Try({}, Ql.Error)
 	check_read = |table, view, registry| {
 		stored = match registry.find_first(|src| src.name == table) {
 			Ok(found) => found
 			Err(_) => return Err(BadSchema("the read row of `${table}` has no stored table of that name; list the table in the schema"))
 		}
-		view_fields = Types.record_fields(view)?
-		edge_fields = view_fields.keep_if(|f| Types.edge_list(f.ty).is_ok())
-		_ = edge_fields.map_try(|f| Types.check_edge_field(table, f, registry))?
-		plain = view_fields.keep_if(|f| Types.edge_list(f.ty).is_err())
-		Types.agree_fields(table, plain, Types.record_fields(stored.row_ty)?, "", registry, [])
+		v = Types.fields_in(view, [])?
+		edge_fields = v.fields.keep_if(|f| Types.edge_list(f.ty).is_ok())
+		_ = edge_fields.map_try(|f| Types.check_edge_field(table, f, v.env, registry))?
+		plain = v.fields.keep_if(|f| Types.edge_list(f.ty).is_err())
+		st = Types.fields_in(stored.row_ty, [])?
+		Types.agree_fields(table, plain, v.env, st.fields, st.env, "", registry, [])
 	}
 
 	## The edge row and the end of the row of an `Out(e)` or an `In(e)`.
@@ -152,8 +154,10 @@ Types :: {}.{
 		_ => Err(NotEdges)
 	}
 
-	check_edge_field : Str, Types.Field, Types.Registry -> Try({}, Ql.Error)
-	check_edge_field = |table, f, registry| {
+	## An edge field `f` of a read row, whose enclosing `Named` nodes are
+	## `env`.
+	check_edge_field : Str, Types.Field, List(Code.Ty), Types.Registry -> Try({}, Ql.Error)
+	check_edge_field = |table, f, env, registry| {
 		list = match Types.edge_list(f.ty) {
 			Ok(found) => found
 			Err(_) => return Ok({})
@@ -174,59 +178,102 @@ Types :: {}.{
 		if end != table {
 			return wrong("names edges that ${word} at `${end}`, not at `${table}`")
 		}
-		Types.agree_fields(table, Types.record_fields(list.edge)?, Types.record_fields(edge_table.row_ty)?, Ql.ident(f.name), registry, [])
+		v = Types.fields_in(list.edge, env.append(f.ty))?
+		st = Types.fields_in(edge_table.row_ty, [])?
+		Types.agree_fields(table, v.fields, v.env, st.fields, st.env, Ql.ident(f.name), registry, [])
 	}
 
-	agree_fields : Str, List(Types.Field), List(Types.Field), Str, Types.Registry, List(Str) -> Try({}, Ql.Error)
-	agree_fields = |table, view, stored, path, registry, seen| {
+	## The fields of a read row and of its stored row, each with the
+	## enclosing `Named` nodes of its side.
+	agree_fields : Str, List(Types.Field), List(Code.Ty), List(Types.Field), List(Code.Ty), Str, Types.Registry, List(Str) -> Try({}, Ql.Error)
+	agree_fields = |table, view, venv, stored, senv, path, registry, seen| {
 		names = |fs| fs.map(|f| if (f.presence == Optional) "${f.name}?" else f.name)
 		if names(view) != names(stored) {
 			return Err(BadSchema("the read row of `${table}` has the fields ${Str.join_with(names(view), ", ")}${if (path.is_empty()) "" else " at `${path}`"}, and its stored row ${Str.join_with(names(stored), ", ")}"))
 		}
-		_ = List.map2(view, stored, |v, st| (v, st)).map_try(|(v, st)| Types.agree(table, v.ty, st.ty, if (path.is_empty()) Ql.ident(v.name) else Types.dot(path, v.name), registry, seen))?
+		_ = List.map2(view, stored, |v, st| (v, st)).map_try(|(v, st)| Types.agree(table, v.ty, venv, st.ty, senv, if (path.is_empty()) Ql.ident(v.name) else Types.dot(path, v.name), registry, seen))?
 		Ok({})
 	}
 
-	## One type of a read row against the stored type at the same path.
-	## A `Linked` opens its row with each `Recursive("Surreal.Linked")`
-	## that refers to it in its place (`Types.unfold`). So the walk meets
-	## the same `Linked` again one hop down, and stops there: its pair
-	## with the stored type is in `seen`.
-	agree : Str, Code.Ty, Code.Ty, Str, Types.Registry, List(Str) -> Try({}, Ql.Error)
-	agree = |table, view, stored, path, registry, seen| {
+	## One type of a read row against the stored type at the same path,
+	## each with the enclosing `Named` nodes of its side. A `Recursive`
+	## resolves to its `Named` (`Types.open_in`), so a read row that holds
+	## a `Linked` of itself meets the same `Linked` again one hop down,
+	## and the walk stops there: its pair with the stored type is in
+	## `seen`.
+	agree : Str, Code.Ty, List(Code.Ty), Code.Ty, List(Code.Ty), Str, Types.Registry, List(Str) -> Try({}, Ql.Error)
+	agree = |table, view, venv, stored, senv, path, registry, seen| {
 		bad = |why| Err(BadSchema("the read row of `${table}` does not agree with its stored row at `${path}`: ${why}"))
 		if Types.key(view) == Types.key(stored) {
 			return Ok({})
 		}
-		match (Types.open(view), Types.open(stored)) {
-			(Named(name, args, backing), _) if Types.nominal(name) == Linked =>
-				match Types.site_of(stored) {
-					Ok({ target, is_id: Bool.False }) => {
-						linked = Named(name, args, backing)
-						pair = "${Types.key(linked)}=${Types.key(target)}"
+		v = Types.open_in(view, venv)
+		st = Types.open_in(stored, senv)
+		match (v.ty, st.ty) {
+			(Named(name, _, backing), _) if Types.nominal(name) == Linked =>
+				match st.ty {
+					Named(link, link_args, _) if Types.nominal(link) == Link => {
+						target = Types.resolve(Types.row_of(link, link_args), st.env.append(st.ty))
+						pair = "${Types.key(v.ty)}=${Types.key(target.ty)}"
 						if seen.contains(pair) {
 							Ok({})
 						} else {
-							Types.agree(table, Types.unfold(backing, name, linked), target, path, registry, seen.append(pair))
+							Types.agree(table, backing, v.env.append(v.ty), target.ty, target.env, path, registry, seen.append(pair))
 						}
 					}
 					_ => bad("a `Linked` stands where the stored row has no `Link`")
 				}
 			(Named(name, _, _), _) if Types.nominal(name) == Out or Types.nominal(name) == In => bad("an edge list is a field of the row itself")
-			(ListOf(v), ListOf(st)) => Types.agree(table, v, st, "${path}[*]", registry, seen)
-			(Record(vs), Record(sts)) => Types.agree_fields(table, vs, sts, path, registry, seen)
-			(TagUnion(vs), TagUnion(sts)) if vs.map(|v| v.name) == sts.map(|st| st.name) => {
-				_ = List.map2(vs, sts, |v, st| (v, st)).map_try(
-					|(v, st)|
-						if v.payloads.len() == st.payloads.len() {
-							List.map2(v.payloads, st.payloads, |a, b| (a, b)).map_try(|(a, b)| Types.agree(table, a, b, path, registry, seen)).map_ok(|_| {})
+			(ListOf(vi), ListOf(sti)) => Types.agree(table, vi, v.env, sti, st.env, "${path}[*]", registry, seen)
+			(Record(vs), Record(sts)) => Types.agree_fields(table, vs, v.env, sts, st.env, path, registry, seen)
+			(TagUnion(vs), TagUnion(sts)) if vs.map(|x| x.name) == sts.map(|x| x.name) => {
+				_ = List.map2(vs, sts, |a, b| (a, b)).map_try(
+					|(a, b)|
+						if a.payloads.len() == b.payloads.len() {
+							List.map2(a.payloads, b.payloads, |pa, pb| (pa, pb)).map_try(|(pa, pb)| Types.agree(table, pa, v.env, pb, st.env, path, registry, seen)).map_ok(|_| {})
 						} else {
-							bad("the arm `${v.name}` has other payloads")
+							bad("the arm `${a.name}` has other payloads")
 						},
 				)?
 				Ok({})
 			}
 			_ => bad("the read row has `${view.name()}` and the stored row `${stored.name()}`")
+		}
+	}
+
+	## The `Named` node that a `Recursive(name)` refers to: the innermost
+	## one called `name` in `env`, the enclosing `Named` nodes of the walk,
+	## innermost last. The result has the environment of that node, the
+	## nodes outside it. Any other type is itself. A `Recursive` with no
+	## such node (a type read out of its context) stays as it is.
+	resolve : Code.Ty, List(Code.Ty) -> { ty : Code.Ty, env : List(Code.Ty) }
+	resolve = |ty, env| match ty {
+		Recursive(name) => match env.last() {
+			Ok(Named(n, args, backing)) if n == name => { ty: Named(n, args, backing), env: env.drop_last(1) }
+			Ok(_) => Types.resolve(ty, env.drop_last(1))
+			Err(_) => { ty, env: [] }
+		}
+		_ => { ty, env }
+	}
+
+	## `ty` resolved (`Types.resolve`), and a nominal of the app read
+	## through to its backing, with the nominal in the environment.
+	open_in : Code.Ty, List(Code.Ty) -> { ty : Code.Ty, env : List(Code.Ty) }
+	open_in = |ty, env| {
+		r = Types.resolve(ty, env)
+		match r.ty {
+			Named(name, _, backing) if Types.user_named(name) => Types.open_in(backing, r.env.append(r.ty))
+			_ => r
+		}
+	}
+
+	## The fields of a row type, with the environment they are in.
+	fields_in : Code.Ty, List(Code.Ty) -> Try({ fields : List(Types.Field), env : List(Code.Ty) }, Ql.Error)
+	fields_in = |ty, env| {
+		r = Types.open_in(ty, env)
+		match r.ty {
+			Record(fields) => Ok({ fields, env: r.env })
+			other => Err(BadSchema("a row is a record, and this is `${other.name()}`"))
 		}
 	}
 
@@ -296,7 +343,7 @@ Types :: {}.{
 			Tuple(parts) => Tuple(parts.map(go))
 			Fn(params, result) => Fn(params.map(go), go(result))
 			TagUnion(variants) => TagUnion(variants.map(|v| { name: v.name, payloads: v.payloads.map(go) }))
-			Opaque(n, id, args) => Opaque(n, id, args.map(go))
+			Abstract(n, id, args) => Abstract(n, id, args.map(go))
 			_ => ty
 		}
 	}
@@ -323,7 +370,7 @@ Types :: {}.{
 		Tuple(parts) => "(${Str.join_with(parts.map(Types.key), ",")})"
 		TagUnion(variants) => "[${Str.join_with(variants.map(|v| "${v.name}(${Str.join_with(v.payloads.map(Types.key), ",")})"), ",")}]"
 		Fn(params, result) => "Fn(${Str.join_with(params.map(Types.key), ",")}->${Types.key(result)})"
-		Opaque(name, _, args) => "O:${name}(${Str.join_with(args.map(Types.key), ",")})"
+		Abstract(name, _, args) => "O:${name}(${Str.join_with(args.map(Types.key), ",")})"
 		other => other.name()
 	}
 
@@ -469,7 +516,7 @@ Types :: {}.{
 			Recursive(name) => bad("`${name}` refers back to itself; only a `Link` or an `Id` may do that")
 			Tuple(_) => bad("a tuple has no SurrealDB type")
 			Fn(_, _) => bad("a function has no SurrealDB type")
-			Opaque(name, _, _) => bad("`${name}` has no SurrealDB type")
+			Abstract(name, _, _) => bad("`${name}` has no SurrealDB type")
 			_ => Ok({})
 		}
 	}
@@ -887,6 +934,12 @@ expect Types.unfold(ListOf(Named("N", [], Recursive("N"))), "N", Named("N", [], 
 expect Types.unfold(ListOf(Recursive("M")), "N", Named("N", [], Str)) == ListOf(Recursive("M"))
 expect Types.unfold(Named("Surreal.Id", [Recursive("N")], Record([])), "N", Named("N", [], Str)) == Named("Surreal.Id", [Named("N", [], Str)], Record([]))
 expect Types.open(Named("N", [], Record([{ name: "next", ty: Recursive("N"), presence: Optional }]))) == Record([{ name: "next", ty: Named("N", [], Record([{ name: "next", ty: Recursive("N"), presence: Optional }])), presence: Optional }])
+# A `Recursive` refers to the innermost enclosing `Named` of its name, and
+# keeps the nodes outside it; with no such node it stays.
+expect Types.resolve(Recursive("N"), [Named("N", [], Str), Named("M", [], Str)]) == { ty: Named("N", [], Str), env: [] }
+expect Types.resolve(Recursive("N"), [Named("N", [], Str), Named("N", [], I64), Named("M", [], Str)]) == { ty: Named("N", [], I64), env: [Named("N", [], Str)] }
+expect Types.resolve(Recursive("N"), [Named("M", [], Str)]) == { ty: Recursive("N"), env: [] }
+expect Types.open_in(Named("N", [], Record([{ name: "next", ty: Recursive("N"), presence: Optional }])), []) == { ty: Record([{ name: "next", ty: Recursive("N"), presence: Optional }]), env: [Named("N", [], Record([{ name: "next", ty: Recursive("N"), presence: Optional }]))] }
 expect Types.dot("items[*]", "qty") == "items[*].qty"
 expect Types.dot("payment", "value") == "payment.value"
 expect Types.dot("a", "x y") == "a.⟨x y⟩"
