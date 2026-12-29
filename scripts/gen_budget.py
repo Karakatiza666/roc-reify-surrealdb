@@ -10,7 +10,7 @@ import sys
 n = int(sys.argv[1])
 out = sys.argv[2]
 internal = sys.argv[3]
-cbor = "https://github.com/Karakatiza666/roc-cbor/releases/download/0.6.1/CQgMCaiRV5p3V7ZfgUWCcS9Txk7ZszeWkGDUhKCrnruK.tar.zst"
+cbor = "https://github.com/Karakatiza666/roc-cbor/releases/download/0.6.2/CGp5jtb1pDwexpc9y2rNAALDYZ8dF4Ni4Wbe7iXjzutP.tar.zst"
 header = f'''app [main!] {{
 	cbor: "{cbor}",
 	internal: "{internal}",

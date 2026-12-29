@@ -21,7 +21,7 @@
 # that the clauses read run last, in a database of their own, `roc_watch`,
 # which the app makes again each time with the tables of the watches.
 app [main!] {
-	cbor: "https://github.com/Karakatiza666/roc-cbor/releases/download/0.6.1/CQgMCaiRV5p3V7ZfgUWCcS9Txk7ZszeWkGDUhKCrnruK.tar.zst",
+	cbor: "https://github.com/Karakatiza666/roc-cbor/releases/download/0.6.2/CGp5jtb1pDwexpc9y2rNAALDYZ8dF4Ni4Wbe7iXjzutP.tar.zst",
 	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.29.0/9WyaGWRAjfxQYBS6Q1BkXR3F1mauDvLUzQDaQmLVAWWC.tar.zst",
 	cli_ws: "https://github.com/Karakatiza666/roc-basic-cli-websocket/releases/download/0.0.6/43d75dC7FnDEyYLGwrxPtasPnCm1WPnrjhvZxxQW7ohH.tar.zst",
 	surreal: "../src/main.roc",

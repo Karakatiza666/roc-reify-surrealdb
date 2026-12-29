@@ -42,9 +42,9 @@ with it. See [Requirements](#requirements).
 | Item | Value |
 | --- | --- |
 | Modules | `Surreal` (the whole public API). `src/internal.roc` is a second header that also exposes `Ql`, `Encode`, `Types`, `Translate`, `Schema`, `Diff`, `Rpc` and `HttpRpc`, for the tests |
-| Dependencies | [roc-cbor](https://github.com/Karakatiza666/roc-cbor) 0.6.1, [roc-websocket](https://github.com/Karakatiza666/roc-websocket) 0.0.9 |
+| Dependencies | [roc-cbor](https://github.com/Karakatiza666/roc-cbor) 0.6.2, [roc-websocket](https://github.com/Karakatiza666/roc-websocket) 0.0.9 |
 | Examples only | [roc-basic-cli-websocket](https://github.com/Karakatiza666/roc-basic-cli-websocket) 0.0.6 (basic-cli 0.29.0), [roc-basic-webserver-websocket](https://github.com/Karakatiza666/roc-basic-webserver-websocket) 0.0.4 (basic-webserver 0.22.0) |
-| Compiler | the `reify` branch of [Karakatiza666/roc](https://github.com/Karakatiza666/roc), at commit `e7d804cac3` (reify nightly `nightly-reify-2026-12-26-e7d804c`, based on Roc nightly 2026-12-26), pinned in `.roc-version` |
+| Compiler | the `reify` branch of [Karakatiza666/roc](https://github.com/Karakatiza666/roc), at commit `e3c2e07a0e` (reify nightly `nightly-reify-2026-12-28-e3c2e07`, based on Roc nightly 2026-12-28), pinned in `.roc-version` |
 | Database | SurrealDB 4.0.1. Migrations need a database at compatibility level 4 |
 | Tests | `scripts/all_tests.sh` |
 | License | UPL-1.0 (`LICENSE`) |
@@ -79,7 +79,7 @@ basic-webserver" for the rest of an app):
 app [main!] {
 	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.29.0/9WyaGWRAjfxQYBS6Q1BkXR3F1mauDvLUzQDaQmLVAWWC.tar.zst",
 	cli_ws: "https://github.com/Karakatiza666/roc-basic-cli-websocket/releases/download/0.0.6/43d75dC7FnDEyYLGwrxPtasPnCm1WPnrjhvZxxQW7ohH.tar.zst",
-	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.12/E2Ts4U7K2pgian8kTKsKF2qYV6jEFLHw68u5q3r3yrvb.tar.zst",
+	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.13/4xdZz8LY425oGKKp7XmXnR2qVCDMG7aj1PAqsu9HWsuW.tar.zst",
 }
 
 import pf.Stdout
@@ -87,32 +87,32 @@ import surreal.Surreal
 ```
 
 The app must be compiled with the compiler of the next section. The release
-URL (`<hash>` in `.../releases/download/0.0.12/<hash>.tar.zst`) is in the notes
+URL (`<hash>` in `.../releases/download/0.0.13/<hash>.tar.zst`) is in the notes
 of each [release](https://github.com/Karakatiza666/roc-reify-surrealdb/releases),
-and `scripts/bundle.sh 0.0.12` prints it.
+and `scripts/bundle.sh 0.0.13` prints it.
 
 ## Requirements
 
 The compiler is the `reify` branch of
 [github.com/Karakatiza666/roc](https://github.com/Karakatiza666/roc), at commit
-`e7d804cac3`. It is based on Roc nightly 2026-12-26 (upstream commit
-`fe36e5c`). A release of this package names its commit in `.roc-version`, in
+`e3c2e07a0e`. It is based on Roc nightly 2026-12-28 (upstream commit
+`23ebd0a`). A release of this package names its commit in `.roc-version`, in
 the form `reify-<the 40 digits of the commit>`:
 
 ```
-reify-e7d804cac3ccb76031f77bcfb6184bf0bd90b6e7
+reify-e3c2e07a0e288c0fc9bb93354dc5e8e27633b5ab
 ```
 
 The reify nightly
-[`nightly-reify-2026-12-26-e7d804c`](https://github.com/Karakatiza666/roc-reify-nightlies/releases/tag/nightly-reify-2026-12-26-e7d804c)
+[`nightly-reify-2026-12-28-e3c2e07`](https://github.com/Karakatiza666/roc-reify-nightlies/releases/tag/nightly-reify-2026-12-28-e3c2e07)
 has a prebuilt `roc` of that commit for Linux (x86_64, arm64), macOS (x86_64,
 Apple silicon) and Windows (x86_64).
 
 ```sh
-curl -LO https://github.com/Karakatiza666/roc-reify-nightlies/releases/download/nightly-reify-2026-12-26-e7d804c/roc_nightly-reify-linux_x86_64-2026-12-26-e7d804c.tar.gz
-tar -xzf roc_nightly-reify-linux_x86_64-2026-12-26-e7d804c.tar.gz
-export ROC=$PWD/roc_nightly-reify-linux_x86_64-2026-12-26-e7d804c/roc
-$ROC version                      # nightly-reify-2026-12-26-e7d804c
+curl -LO https://github.com/Karakatiza666/roc-reify-nightlies/releases/download/nightly-reify-2026-12-28-e3c2e07/roc_nightly-reify-linux_x86_64-2026-12-28-e3c2e07.tar.gz
+tar -xzf roc_nightly-reify-linux_x86_64-2026-12-28-e3c2e07.tar.gz
+export ROC=$PWD/roc_nightly-reify-linux_x86_64-2026-12-28-e3c2e07/roc
+$ROC version                      # nightly-reify-2026-12-28-e3c2e07
 ```
 
 To build it from source instead, use [Zig 0.17.1](https://ziglang.org/download/)
@@ -121,9 +121,9 @@ and point `ROC` at the `roc` binary it makes:
 ```sh
 git clone https://github.com/Karakatiza666/roc.git
 cd roc
-git checkout e7d804cac3ccb76031f77bcfb6184bf0bd90b6e7
+git checkout e3c2e07a0e288c0fc9bb93354dc5e8e27633b5ab
 zig build roc                     # a Debug compiler, zig-out/bin/roc
-./zig-out/bin/roc version         # debug-e7d804ca
+./zig-out/bin/roc version         # debug-e3c2e07a
 export ROC=$PWD/zig-out/bin/roc
 ```
 
@@ -171,7 +171,7 @@ The app names basic-cli and the WebSocket adapter
 app [main!] {
 	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.29.0/9WyaGWRAjfxQYBS6Q1BkXR3F1mauDvLUzQDaQmLVAWWC.tar.zst",
 	cli_ws: "https://github.com/Karakatiza666/roc-basic-cli-websocket/releases/download/0.0.6/43d75dC7FnDEyYLGwrxPtasPnCm1WPnrjhvZxxQW7ohH.tar.zst",
-	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.12/E2Ts4U7K2pgian8kTKsKF2qYV6jEFLHw68u5q3r3yrvb.tar.zst",
+	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.13/4xdZz8LY425oGKKp7XmXnR2qVCDMG7aj1PAqsu9HWsuW.tar.zst",
 }
 
 import pf.OsStr
@@ -234,11 +234,11 @@ of the URL):
 
 ```roc
 app [Context, program] {
-	cbor: "https://github.com/Karakatiza666/roc-cbor/releases/download/0.6.1/CQgMCaiRV5p3V7ZfgUWCcS9Txk7ZszeWkGDUhKCrnruK.tar.zst",
+	cbor: "https://github.com/Karakatiza666/roc-cbor/releases/download/0.6.2/CGp5jtb1pDwexpc9y2rNAALDYZ8dF4Ni4Wbe7iXjzutP.tar.zst",
 	http: "https://github.com/roc-lang/http/releases/download/1.0.0/6ZUwqYhCS8PU9Mo6MF7oV82ET2o7KYb57CLKDq4cq4sS.tar.zst",
 	pf: platform "https://github.com/roc-lang/basic-webserver/releases/download/0.22.0/BM2BUXA8mwbcoKPUfRV8cLtsUdnsSBPwjNLPRUJQAQ7Q.tar.zst",
 	bws_ws: "https://github.com/Karakatiza666/roc-basic-webserver-websocket/releases/download/0.0.4/CVdw532jo8EfTqYFZjfGismeWHjfuVPTfj6ofaKGcAmU.tar.zst",
-	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.12/E2Ts4U7K2pgian8kTKsKF2qYV6jEFLHw68u5q3r3yrvb.tar.zst",
+	surreal: "https://github.com/Karakatiza666/roc-reify-surrealdb/releases/download/0.0.13/4xdZz8LY425oGKKp7XmXnR2qVCDMG7aj1PAqsu9HWsuW.tar.zst",
 }
 
 import pf.Server
@@ -313,7 +313,7 @@ kennel b at 2026-03-01T10:00:00Z: pulse 120, temp_c 39.0
 
 | File | What it is |
 | --- | --- |
-| `src/main.roc` | The package header. It exposes `Surreal`, and depends on roc-cbor 0.6.1 for the CBOR of a live session and on roc-websocket 0.0.9 for the types of a WebSocket adapter. |
+| `src/main.roc` | The package header. It exposes `Surreal`, and depends on roc-cbor 0.6.2 for the CBOR of a live session and on roc-websocket 0.0.9 for the types of a WebSocket adapter. |
 | `src/Surreal.roc` | The public API: ids, links, read rows (`Linked`, `Out`, `In`), datetimes, tables, the schema builder, queries and writes, live queries, `Mirror` (the Roc prediction of their notices, and the `-- roc:` literals that `check.py` compares), and `Unchecked` (the escape hatch: `SELECT *`, `FETCH`, record ids by text, decoding, and a raw `query!` with its `result`). The `parser_for` of each SurrealDB value, the reading of the messages of a live session, the `Session` itself with its `Inbox` of the replies and the notices that it read, the `Connection` that it runs on (a WebSocket, or HTTP), the patches of `live_diff` (`Patch`, `DiffView`), and the typed results of plain queries and writes (`Prepared`). Also the package functions for SurrealDB (`Text`, `Hash`, `Array`, `Time`, `Math`, `Rand`, `Vector`), analyzers and the full-text and vector indexes with their searches (`Analyzer`, `FullText`, `VectorIndex`, `Hit`, `Near`), database functions (`DbFn`), time series keys (`TimeKey`), views, the geometry types (`Point`, `Polygon`, ..) and their functions (`Geo`). |
 | `src/Translate.roc` | The translator. A `Code` graph in, a SurrealQL expression out. It knows a call by the id of its definition: the builtins in its own table, the functions of `Surreal` in the extension `Surreal.library`, and an app's in the extensions it passes (see "Extending the translator"). |
 | `src/Schema.roc` | `DEFINE` statements from row types, builder clauses and database functions. It also writes the delete policy of every link. |
@@ -393,7 +393,7 @@ for each query. It takes about half a minute, so it does not run by default.
 The release bundle has its own scripts:
 
 ```sh
-ROC=/path/to/fork/zig-out/bin/roc scripts/bundle.sh 0.0.12  # dist/<hash>.tar.zst, its file list and its release URL
+ROC=/path/to/fork/zig-out/bin/roc scripts/bundle.sh 0.0.13  # dist/<hash>.tar.zst, its file list and its release URL
 ROC=/path/to/fork/zig-out/bin/roc scripts/test_bundle.sh   # checks the examples against the bundle
 ```
 
@@ -1050,7 +1050,7 @@ The live blocks of `monitoring.roc` (`examples/monitoring.roc:995`) check each p
 #### Decoding
 
 A live session speaks CBOR v2, the WebSocket subprotocol `cbor.2`. The package
-reads it with roc-cbor 0.6.1, through the `parser_for` of each Roc type.
+reads it with roc-cbor 0.6.2, through the `parser_for` of each Roc type.
 Each read uses the options `{ ignore_tags: [6, 10, 180, .., 188], allow: [DecFromText, ..],
 unions: Internal({ tag: "kind", content: "value" }) }` (`Surreal.read_options`), so NONE before `null` is no value, a decimal reads from
 its text, a sized number reads into any Roc number type that holds it, and a tag union reads the form that the ORM writes (`Encode.tagged`):
@@ -2669,6 +2669,19 @@ The cost of a new feature is small and local:
   and its `??`, and each query uses functions that the application also calls.
 
 ## Changes
+
+### 0.0.13
+
+Compiler pin `e3c2e07a0e`, the reify nightly `nightly-reify-2026-12-28-e3c2e07`
+(Roc nightly 2026-12-28). An app that uses this package needs this compiler.
+0.0.12 does not compile on it.
+
+- roc-cbor 0.6.2 (was 0.6.1). Roc does not let a function close over a `var`
+  (roc-lang/roc 5ef25697fd), and roc-cbor 0.6.1 did. An app that names
+  roc-cbor in its header must name 0.6.2.
+- The compiler rule applies to an app too: read a `var` into a constant before
+  a function uses it.
+- No API change in this package. Only the dependency and the pin change.
 
 ### 0.0.12
 

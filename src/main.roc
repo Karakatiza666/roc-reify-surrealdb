@@ -1,1 +1,1 @@
-package [Surreal] { cbor: "https://github.com/Karakatiza666/roc-cbor/releases/download/0.6.1/CQgMCaiRV5p3V7ZfgUWCcS9Txk7ZszeWkGDUhKCrnruK.tar.zst", ws: "https://github.com/Karakatiza666/roc-websocket/releases/download/0.0.9/6x7K92Jb2rHE9oVei1DSqTwfjNm9UBwzF2ewEkpBKH62.tar.zst" }
+package [Surreal] { cbor: "https://github.com/Karakatiza666/roc-cbor/releases/download/0.6.2/CGp5jtb1pDwexpc9y2rNAALDYZ8dF4Ni4Wbe7iXjzutP.tar.zst", ws: "https://github.com/Karakatiza666/roc-websocket/releases/download/0.0.9/6x7K92Jb2rHE9oVei1DSqTwfjNm9UBwzF2ewEkpBKH62.tar.zst" }
